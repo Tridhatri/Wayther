@@ -146,3 +146,102 @@ async def speech_to_text_async(
     return await asyncio.to_thread(
         speech_to_text, audio_bytes, language_code, codec, word_timestamps
     )
+
+
+# ─── STT-Translate ────────────────────────────────────────────────────────────
+
+def speech_to_text_translate(audio_bytes: bytes, codec: str = "webm") -> str:
+    """
+    Transcribe audio in any Indian language and translate directly to English.
+    Returns English transcript string.
+    """
+    import httpx
+    audio_file = io.BytesIO(audio_bytes)
+    audio_file.name = f"audio.{codec}"
+    r = httpx.post(
+        "https://api.sarvam.ai/speech-to-text-translate",
+        headers={"api-subscription-key": os.environ["SARVAM_API_KEY"]},
+        files={"file": (audio_file.name, audio_file, f"audio/{codec}")},
+        data={"model": "saaras:v2"},
+        timeout=30,
+    )
+    r.raise_for_status()
+    return r.json().get("transcript", "")
+
+
+async def speech_to_text_translate_async(audio_bytes: bytes, codec: str = "webm") -> str:
+    """Async version of speech_to_text_translate."""
+    return await asyncio.to_thread(speech_to_text_translate, audio_bytes, codec)
+
+
+# ─── Language ID ──────────────────────────────────────────────────────────────
+
+def detect_language(text: str) -> str:
+    """
+    Identify the language of input text.
+    Returns BCP-47 language code e.g. "hi-IN", "ta-IN", "en-IN".
+    Falls back to "en-IN" on error.
+    """
+    import httpx
+    try:
+        r = httpx.post(
+            "https://api.sarvam.ai/text-lid",
+            headers={
+                "api-subscription-key": os.environ["SARVAM_API_KEY"],
+                "Content-Type": "application/json",
+            },
+            json={"input": text},
+            timeout=10,
+        )
+        r.raise_for_status()
+        return r.json().get("language_code", "en-IN")
+    except Exception:
+        return "en-IN"
+
+
+async def detect_language_async(text: str) -> str:
+    """Async version of detect_language."""
+    return await asyncio.to_thread(detect_language, text)
+
+
+# ─── Translation (Mayura) ─────────────────────────────────────────────────────
+
+def translate(text: str, target_language_code: str, source_language_code: str = "en-IN") -> str:
+    """
+    Translate text using Sarvam Mayura.
+    Returns translated string, or original text if same language or error.
+    """
+    import httpx
+    if source_language_code == target_language_code:
+        return text
+    try:
+        r = httpx.post(
+            "https://api.sarvam.ai/translate",
+            headers={
+                "api-subscription-key": os.environ["SARVAM_API_KEY"],
+                "Content-Type": "application/json",
+            },
+            json={
+                "input":                text,
+                "source_language_code": source_language_code,
+                "target_language_code": target_language_code,
+                "speaker_gender":       "Female",
+                "mode":                 "formal",
+                "model":                "mayura:v1",
+                "enable_preprocessing": True,
+            },
+            timeout=15,
+        )
+        r.raise_for_status()
+        return r.json().get("translated_text", text)
+    except Exception:
+        return text
+
+
+async def translate_async(
+    text: str,
+    target_language_code: str,
+    source_language_code: str = "en-IN",
+) -> str:
+    """Async version of translate."""
+    return await asyncio.to_thread(translate, text, target_language_code, source_language_code)

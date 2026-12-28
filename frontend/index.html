@@ -4,94 +4,719 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>Sarvam App</title>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Wayther</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&family=Playfair+Display:ital,wght@0,600;1,500&display=swap" rel="stylesheet" />
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    /* ── Design tokens ───────────────────────────────────────────────────── */
+    :root {
+      --cobalt:     #0B3D91;
+      --sky:        #4F9DD9;
+      --light-blue: #A9D6F0;
+      --ice:        #E6F4FB;
+      --mist:       #F8FBFF;
+      --white:      #ffffff;
+      --text:       #0B2545;
+      --text-soft:  #4A6080;
+      --radius:     16px;
+      --radius-sm:  10px;
+      --shadow:     0 4px 24px rgba(11,61,145,0.10);
+      --shadow-lg:  0 8px 40px rgba(11,61,145,0.16);
+    }
+
+    /* ── Reset ───────────────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
     body {
-      background: #0a0a0a; color: #fff;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      min-height: 100dvh; display: flex; flex-direction: column;
-      align-items: center; padding: 32px 16px;
+      font-family: 'Montserrat', sans-serif;
+      background: var(--ice);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      max-width: 480px;
+      margin: 0 auto;
     }
-    h1 { font-size: 1.1rem; font-weight: 700; color: #aaa; letter-spacing: 0.1em; margin-bottom: 32px; }
 
-    .box {
-      width: 100%; max-width: 400px;
-      background: #1a1a1a; border-radius: 16px;
-      padding: 20px; margin-bottom: 16px;
+    /* ── Header ──────────────────────────────────────────────────────────── */
+    .header {
+      background: var(--cobalt);
+      color: white;
+      padding: 16px 20px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
     }
-    .box .label {
-      font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em;
-      text-transform: uppercase; margin-bottom: 10px;
+    .header-logo {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.5rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
     }
-    #agent-box .label { color: #4ade80; }
-    #user-box  .label { color: #60a5fa; }
+    .header-logo span { color: var(--light-blue); }
+    .lang-chip {
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.3);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: white;
+      cursor: pointer;
+    }
 
-    #agent-text, #user-text {
-      font-size: 1.1rem; line-height: 1.6; color: #f0f0f0;
-      min-height: 48px; display: block;
+    /* ── Tab bar ─────────────────────────────────────────────────────────── */
+    .tab-bar {
+      background: var(--white);
+      display: flex;
+      border-bottom: 1px solid var(--light-blue);
+      flex-shrink: 0;
     }
-    #user-text.listening { color: #60a5fa; font-style: italic; }
-
-    .btn {
-      width: 100%; max-width: 400px;
-      padding: 20px; border: none; border-radius: 16px;
-      font-size: 1rem; font-weight: 700; cursor: pointer;
+    .tab {
+      flex: 1;
+      padding: 10px 4px 8px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: var(--text-soft);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      border-bottom: 3px solid transparent;
+      transition: color 0.2s, border-color 0.2s;
       -webkit-tap-highlight-color: transparent;
-      transition: transform 0.1s, opacity 0.1s;
-      margin-bottom: 12px;
     }
-    .btn:active { transform: scale(0.98); opacity: 0.85; }
-    #mic-btn { background: #1a1a1a; color: #fff; border: 2px solid #333; touch-action: none; }
-    #mic-btn.recording { background: #7c3aed; border-color: #a855f7; }
-    #mic-btn:disabled { opacity: 0.4; }
+    .tab .tab-icon { font-size: 1.3rem; display: block; margin-bottom: 2px; }
+    .tab.active { color: var(--cobalt); border-bottom-color: var(--cobalt); }
 
-    select {
-      width: 100%; max-width: 400px;
-      background: #1a1a1a; border: 1px solid #333; color: #fff;
-      border-radius: 12px; padding: 14px 16px; font-size: 1rem;
-      appearance: none; margin-bottom: 16px;
+    /* ── Scroll area ─────────────────────────────────────────────────────── */
+    .pages { flex: 1; overflow: hidden; position: relative; }
+    .page {
+      position: absolute; inset: 0;
+      overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: 16px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
     }
-    #status { font-size: 0.8rem; color: #444; text-align: center; }
+    .page.active { display: flex; }
+
+    /* ── Cards ───────────────────────────────────────────────────────────── */
+    .card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .card-title {
+      font-size: 0.7rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--sky);
+      margin-bottom: 10px;
+    }
+
+    /* ── Voice button ────────────────────────────────────────────────────── */
+    .voice-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+    }
+    .mic-btn {
+      width: 72px; height: 72px;
+      border-radius: 50%;
+      background: var(--cobalt);
+      border: none;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.8rem;
+      box-shadow: 0 4px 20px rgba(11,61,145,0.35);
+      transition: transform 0.1s, background 0.2s;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: none;
+      flex-shrink: 0;
+    }
+    .mic-btn:active { transform: scale(0.95); }
+    .mic-btn.recording {
+      background: #E53935;
+      animation: pulse 1.2s infinite;
+    }
+    .mic-btn:disabled { opacity: 0.4; }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 4px 20px rgba(229,57,53,0.35); }
+      50%       { box-shadow: 0 4px 32px rgba(229,57,53,0.6); }
+    }
+    .voice-hint {
+      font-size: 0.72rem;
+      color: var(--text-soft);
+      text-align: center;
+    }
+    .voice-transcript {
+      font-size: 0.85rem;
+      color: var(--text);
+      text-align: center;
+      min-height: 20px;
+      font-style: italic;
+    }
+
+    /* ── AI reply bubble ─────────────────────────────────────────────────── */
+    .reply-bubble {
+      background: var(--ice);
+      border-left: 3px solid var(--sky);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      color: var(--text);
+      min-height: 48px;
+    }
+    .reply-bubble.empty { color: var(--text-soft); font-style: italic; }
+
+    /* ── Destination search ──────────────────────────────────────────────── */
+    .search-row {
+      display: flex;
+      gap: 8px;
+    }
+    .search-input {
+      flex: 1;
+      padding: 12px 14px;
+      border: 1.5px solid var(--light-blue);
+      border-radius: var(--radius-sm);
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.9rem;
+      color: var(--text);
+      background: var(--mist);
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--sky); }
+    .search-btn {
+      padding: 12px 16px;
+      background: var(--cobalt);
+      color: white;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    /* ── Current weather card ────────────────────────────────────────────── */
+    .weather-current {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .weather-emoji { font-size: 3rem; }
+    .weather-temp {
+      font-size: 2.4rem;
+      font-weight: 800;
+      color: var(--cobalt);
+      line-height: 1;
+    }
+    .weather-desc {
+      font-size: 0.85rem;
+      color: var(--text-soft);
+      margin-top: 2px;
+    }
+    .weather-meta {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    .weather-meta-item {
+      font-size: 0.72rem;
+      color: var(--text-soft);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .weather-location {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--cobalt);
+      margin-bottom: 10px;
+    }
+
+    /* ── Hourly strip ────────────────────────────────────────────────────── */
+    .hourly-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .hourly-strip::-webkit-scrollbar { display: none; }
+    .hourly-item {
+      flex-shrink: 0;
+      text-align: center;
+      background: var(--ice);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      min-width: 54px;
+    }
+    .hourly-time { font-size: 0.65rem; color: var(--text-soft); font-weight: 700; }
+    .hourly-emoji { font-size: 1.2rem; margin: 4px 0; }
+    .hourly-temp { font-size: 0.8rem; font-weight: 700; color: var(--cobalt); }
+
+    /* ── 7-day forecast ──────────────────────────────────────────────────── */
+    .daily-list { display: flex; flex-direction: column; gap: 6px; }
+    .daily-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--ice);
+    }
+    .daily-item:last-child { border-bottom: none; }
+    .daily-label { font-size: 0.8rem; font-weight: 700; width: 70px; color: var(--text); }
+    .daily-emoji { font-size: 1.1rem; }
+    .daily-desc { flex: 1; font-size: 0.75rem; color: var(--text-soft); }
+    .daily-temps { font-size: 0.8rem; font-weight: 700; color: var(--cobalt); white-space: nowrap; }
+    .daily-temps span { color: var(--text-soft); font-weight: 400; }
+
+    /* ── Packing list ────────────────────────────────────────────────────── */
+    .pack-category { margin-bottom: 12px; }
+    .pack-category-name {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--sky);
+      margin-bottom: 6px;
+    }
+    .pack-items { display: flex; flex-direction: column; gap: 4px; }
+    .pack-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      background: var(--mist);
+      border-radius: var(--radius-sm);
+      font-size: 0.85rem;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.15s;
+    }
+    .pack-item.checked {
+      background: #E8F5E9;
+      text-decoration: line-through;
+      color: var(--text-soft);
+    }
+    .pack-check {
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      border: 2px solid var(--light-blue);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      font-size: 0.7rem;
+      transition: all 0.15s;
+    }
+    .pack-item.checked .pack-check {
+      background: #4CAF50;
+      border-color: #4CAF50;
+      color: white;
+    }
+    .pack-empty {
+      text-align: center;
+      color: var(--text-soft);
+      font-size: 0.85rem;
+      padding: 24px 0;
+      font-style: italic;
+    }
+
+    /* ── Document scan ───────────────────────────────────────────────────── */
+    .scan-zone {
+      border: 2px dashed var(--light-blue);
+      border-radius: var(--radius);
+      padding: 32px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .scan-zone:hover, .scan-zone.drag-over {
+      border-color: var(--sky);
+      background: var(--ice);
+    }
+    .scan-icon { font-size: 2.5rem; margin-bottom: 8px; }
+    .scan-label { font-size: 0.85rem; color: var(--text-soft); }
+    .scan-label strong { color: var(--cobalt); }
+    #scan-file { display: none; }
+    .scan-result {
+      background: var(--ice);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+    }
+    .scan-field { display: flex; gap: 8px; margin-bottom: 4px; }
+    .scan-field-label { font-weight: 700; color: var(--cobalt); min-width: 90px; }
+
+    /* ── Group ───────────────────────────────────────────────────────────── */
+    .group-code-display {
+      text-align: center;
+      padding: 16px;
+    }
+    .group-code {
+      font-size: 2.5rem;
+      font-weight: 800;
+      color: var(--cobalt);
+      letter-spacing: 0.15em;
+      font-family: 'Montserrat', sans-serif;
+    }
+    .group-code-hint { font-size: 0.75rem; color: var(--text-soft); margin-top: 4px; }
+    .group-members {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .group-member {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--mist);
+      border-radius: var(--radius-sm);
+      font-size: 0.85rem;
+    }
+    .member-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #4CAF50;
+      flex-shrink: 0;
+    }
+    .btn-primary {
+      width: 100%;
+      padding: 14px;
+      background: var(--cobalt);
+      color: white;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: opacity 0.15s;
+    }
+    .btn-primary:active { opacity: 0.85; }
+    .btn-secondary {
+      width: 100%;
+      padding: 12px;
+      background: transparent;
+      color: var(--cobalt);
+      border: 1.5px solid var(--cobalt);
+      border-radius: var(--radius-sm);
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .join-row { display: flex; gap: 8px; }
+    .join-input {
+      flex: 1;
+      padding: 12px 14px;
+      border: 1.5px solid var(--light-blue);
+      border-radius: var(--radius-sm);
+      font-family: 'Montserrat', sans-serif;
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--cobalt);
+      background: var(--mist);
+      outline: none;
+    }
+
+    /* ── Profile ─────────────────────────────────────────────────────────── */
+    .profile-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--ice);
+    }
+    .profile-row:last-child { border-bottom: none; }
+    .profile-label { font-size: 0.75rem; font-weight: 700; color: var(--text-soft); flex: 1; }
+    .profile-value { font-size: 0.85rem; font-weight: 600; color: var(--cobalt); }
+    .lang-select {
+      border: 1.5px solid var(--light-blue);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.85rem;
+      color: var(--text);
+      background: var(--mist);
+      outline: none;
+      appearance: none;
+    }
+
+    /* ── Status bar ──────────────────────────────────────────────────────── */
+    .status-bar {
+      background: var(--white);
+      padding: 6px 16px;
+      font-size: 0.7rem;
+      color: var(--text-soft);
+      text-align: center;
+      border-top: 1px solid var(--light-blue);
+      flex-shrink: 0;
+    }
+    .status-dot {
+      display: inline-block;
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: #ccc;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .status-dot.connected { background: #4CAF50; }
+
+    /* ── Spinner ─────────────────────────────────────────────────────────── */
+    .spinner {
+      display: inline-block;
+      width: 16px; height: 16px;
+      border: 2px solid var(--light-blue);
+      border-top-color: var(--sky);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
 
-<h1>SARVAM APP</h1>
-
-<select id="language">
-  <option value="en-IN">English</option>
-  <option value="hi-IN">हिंदी — Hindi</option>
-  <option value="ta-IN">தமிழ் — Tamil</option>
-  <option value="te-IN">తెలుగు — Telugu</option>
-  <option value="kn-IN">ಕನ್ನಡ — Kannada</option>
-  <option value="ml-IN">മലയാളം — Malayalam</option>
-  <option value="bn-IN">বাংলা — Bengali</option>
-  <option value="mr-IN">मराठी — Marathi</option>
-  <option value="gu-IN">ગુજરાતી — Gujarati</option>
-  <option value="pa-IN">ਪੰਜਾਬੀ — Punjabi</option>
-  <option value="od-IN">ଓଡ଼ିଆ — Odia</option>
-</select>
-
-<div class="box" id="agent-box">
-  <div class="label">Agent</div>
-  <span id="agent-text">Press the mic to start…</span>
+<!-- Header -->
+<div class="header">
+  <div class="header-logo">Way<span>ther</span></div>
+  <div class="lang-chip" id="lang-chip" onclick="document.getElementById('page-profile').scrollIntoView()">🌐 EN</div>
 </div>
 
-<div class="box" id="user-box">
-  <div class="label">You</div>
-  <span id="user-text">Hold mic button to speak</span>
+<!-- Tab bar -->
+<div class="tab-bar">
+  <div class="tab active" data-tab="weather">
+    <span class="tab-icon">🌤️</span>Weather
+  </div>
+  <div class="tab" data-tab="pack">
+    <span class="tab-icon">🎒</span>Smart Pack
+  </div>
+  <div class="tab" data-tab="group">
+    <span class="tab-icon">📍</span>Group
+  </div>
+  <div class="tab" data-tab="profile">
+    <span class="tab-icon">👤</span>Profile
+  </div>
 </div>
 
-<button class="btn" id="mic-btn">🎤 Hold to Talk</button>
-<p id="status">Not connected</p>
+<!-- Pages -->
+<div class="pages">
+
+  <!-- ── Weather tab ─────────────────────────────────────────────────────── -->
+  <div class="page active" id="page-weather">
+
+    <div class="card">
+      <div class="card-title">Ask by voice or search</div>
+      <div class="voice-wrap">
+        <button class="mic-btn" id="mic-btn">🎤</button>
+        <div class="voice-hint">Hold to speak — any Indian language</div>
+        <div class="voice-transcript" id="voice-transcript"></div>
+      </div>
+      <div class="reply-bubble empty" id="reply-text">Ask me about weather for any destination…</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Search destination</div>
+      <div class="search-row">
+        <input class="search-input" id="dest-input" placeholder="e.g. Manali, Goa, Jaipur…" />
+        <button class="search-btn" id="dest-search-btn">Go</button>
+      </div>
+    </div>
+
+    <div class="card" id="weather-card" style="display:none">
+      <div class="weather-location" id="weather-location"></div>
+      <div class="weather-current">
+        <div class="weather-emoji" id="weather-emoji">☀️</div>
+        <div>
+          <div class="weather-temp" id="weather-temp">--°</div>
+          <div class="weather-desc" id="weather-desc"></div>
+        </div>
+      </div>
+      <div class="weather-meta" id="weather-meta"></div>
+    </div>
+
+    <div class="card" id="hourly-card" style="display:none">
+      <div class="card-title">Next 24 hours</div>
+      <div class="hourly-strip" id="hourly-strip"></div>
+    </div>
+
+    <div class="card" id="daily-card" style="display:none">
+      <div class="card-title">7-day forecast</div>
+      <div class="daily-list" id="daily-list"></div>
+    </div>
+
+  </div>
+
+  <!-- ── Smart Pack tab ──────────────────────────────────────────────────── -->
+  <div class="page" id="page-pack">
+
+    <div class="card">
+      <div class="card-title">Voice packing request</div>
+      <div class="voice-wrap">
+        <button class="mic-btn" id="mic-btn-pack">🎤</button>
+        <div class="voice-hint">e.g. "What to pack for Shimla this weekend?"</div>
+        <div class="voice-transcript" id="pack-transcript"></div>
+      </div>
+      <div class="reply-bubble empty" id="pack-reply">Ask me what to pack for your trip…</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Scan your booking</div>
+      <div class="scan-zone" id="scan-zone">
+        <div class="scan-icon">📄</div>
+        <div class="scan-label">
+          <strong>Tap to upload</strong> a boarding pass,<br/>train ticket, or hotel booking
+        </div>
+      </div>
+      <input type="file" id="scan-file" accept="image/*,.pdf" />
+      <div id="scan-result" style="margin-top:10px;display:none" class="scan-result"></div>
+    </div>
+
+    <div id="packing-list-wrap" style="display:none">
+      <div class="card">
+        <div class="card-title">Your packing list</div>
+        <div id="packing-list"></div>
+        <div style="margin-top:12px;display:flex;gap:8px">
+          <button class="btn-secondary" id="clear-pack-btn" style="font-size:0.78rem;padding:10px">Clear all</button>
+          <button class="btn-primary" id="check-all-btn" style="font-size:0.78rem;padding:10px">Check all</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── Group tab ───────────────────────────────────────────────────────── -->
+  <div class="page" id="page-group">
+
+    <div class="card" id="group-create-card">
+      <div class="card-title">Start a group trip</div>
+      <p style="font-size:0.85rem;color:var(--text-soft);margin-bottom:12px">Create a group and share the code with your travel companions.</p>
+      <button class="btn-primary" id="create-group-btn">Create Group</button>
+    </div>
+
+    <div class="card" style="display:none" id="group-join-card">
+      <div class="card-title">Join a group</div>
+      <div class="join-row">
+        <input class="join-input" id="group-code-input" placeholder="XXXXXX" maxlength="6" />
+        <button class="btn-primary" id="join-group-btn" style="width:auto;padding:12px 18px">Join</button>
+      </div>
+    </div>
+
+    <div class="card" id="group-active-card" style="display:none">
+      <div class="card-title">Group code</div>
+      <div class="group-code-display">
+        <div class="group-code" id="group-code-display">------</div>
+        <div class="group-code-hint">Share this code with your group</div>
+      </div>
+    </div>
+
+    <div class="card" id="group-members-card" style="display:none">
+      <div class="card-title">Members online</div>
+      <div class="group-members" id="group-members-list">
+        <div style="font-size:0.82rem;color:var(--text-soft);font-style:italic">No members yet</div>
+      </div>
+    </div>
+
+    <div class="card" id="group-join-toggle-card">
+      <div class="card-title">Have a code?</div>
+      <button class="btn-secondary" id="show-join-btn">Join an existing group</button>
+    </div>
+
+  </div>
+
+  <!-- ── Profile tab ─────────────────────────────────────────────────────── -->
+  <div class="page" id="page-profile">
+    <div class="card">
+      <div class="card-title">Preferences</div>
+      <div class="profile-row">
+        <div class="profile-label">Language</div>
+        <select class="lang-select" id="lang-select">
+          <option value="en-IN">English</option>
+          <option value="hi-IN">हिंदी — Hindi</option>
+          <option value="ta-IN">தமிழ் — Tamil</option>
+          <option value="te-IN">తెలుగు — Telugu</option>
+          <option value="kn-IN">ಕನ್ನಡ — Kannada</option>
+          <option value="ml-IN">മലയാളം — Malayalam</option>
+          <option value="bn-IN">বাংলা — Bengali</option>
+          <option value="mr-IN">मराठी — Marathi</option>
+          <option value="gu-IN">ગુજરાતી — Gujarati</option>
+          <option value="pa-IN">ਪੰਜਾਬੀ — Punjabi</option>
+          <option value="od-IN">ଓଡ଼ିଆ — Odia</option>
+        </select>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">About Wayther</div>
+      <div style="font-size:0.82rem;color:var(--text-soft);line-height:1.7">
+        AI-native travel companion powered by Sarvam AI.<br/>
+        Weather · Smart Pack · Group Coordination<br/>
+        Speaks 11 Indian languages.
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Status bar -->
+<div class="status-bar">
+  <span class="status-dot" id="status-dot"></span>
+  <span id="status-text">Not connected</span>
+</div>
 
 <script>
-// ─── Audio engine ─────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
+// State
+// ═══════════════════════════════════════════════════════════════════════════════
+let ws = null;
 let audioCtx = null;
 let currentSrc = null;
-let typewriterTimer = null;
+let mediaRecorder = null;
+let audioChunks = [];
+let isRecording = false;
+let recordingStart = 0;
+let activeMicBtn = null;
+let language = "en-IN";
+let groupWs = null;
+let groupId = null;
+let memberCount = 0;
 
+const LANG_LABELS = {
+  "en-IN": "EN", "hi-IN": "HI", "ta-IN": "TA", "te-IN": "TE",
+  "kn-IN": "KN", "ml-IN": "ML", "bn-IN": "BN", "mr-IN": "MR",
+  "gu-IN": "GU", "pa-IN": "PA", "od-IN": "OD"
+};
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Tab navigation
+// ═══════════════════════════════════════════════════════════════════════════════
+document.querySelectorAll(".tab").forEach(tab => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+    tab.classList.add("active");
+    document.getElementById("page-" + tab.dataset.tab).classList.add("active");
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Audio engine
+// ═══════════════════════════════════════════════════════════════════════════════
 function getAudioCtx() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   if (audioCtx.state === "suspended") audioCtx.resume();
@@ -108,81 +733,91 @@ function base64ToArrayBuffer(b64) {
 
 function stopAudio() {
   if (currentSrc) { try { currentSrc.stop(); } catch(_) {} currentSrc = null; }
-  if (typewriterTimer) { clearInterval(typewriterTimer); typewriterTimer = null; }
 }
 
-function typewriterSync(text, durationSec) {
-  const el = document.getElementById("agent-text");
-  const words = text.split(" ");
-  el.innerHTML = words.map(w => `<span style="opacity:0;transition:opacity 0.1s">${w}</span>`).join(" ");
-  const spans = el.querySelectorAll("span");
-  const interval = Math.max(60, (durationSec * 1000) / spans.length);
-  let i = 0;
-  typewriterTimer = setInterval(() => {
-    if (i < spans.length) { spans[i].style.opacity = "1"; i++; }
-    else { clearInterval(typewriterTimer); typewriterTimer = null; }
-  }, interval);
-}
-
-async function playAudio(b64, text) {
+async function playAudio(b64) {
   if (!b64) return;
   stopAudio();
   const ctx = getAudioCtx();
-  const decoded = await ctx.decodeAudioData(base64ToArrayBuffer(b64));
-  if (text) typewriterSync(text, decoded.duration);
-  const src = ctx.createBufferSource();
-  src.buffer = decoded;
-  src.connect(ctx.destination);
-  src.start(0);
-  currentSrc = src;
-  src.onended = () => { if (currentSrc === src) currentSrc = null; };
+  try {
+    const decoded = await ctx.decodeAudioData(base64ToArrayBuffer(b64));
+    const src = ctx.createBufferSource();
+    src.buffer = decoded;
+    src.connect(ctx.destination);
+    src.start(0);
+    currentSrc = src;
+    src.onended = () => { if (currentSrc === src) currentSrc = null; };
+  } catch(e) { console.error("Audio error:", e); }
 }
 
-// ─── WebSocket ────────────────────────────────────────────────────────────────
-let ws = null;
-
+// ═══════════════════════════════════════════════════════════════════════════════
+// WebSocket
+// ═══════════════════════════════════════════════════════════════════════════════
 function connect() {
   const proto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${proto}://${location.host}/ws`);
 
   ws.onopen = () => {
-    document.getElementById("status").textContent = "Connected";
-    ws.send(JSON.stringify({ type: "start", language: document.getElementById("language").value }));
-    // Unlock AudioContext inside user-triggered open
+    setStatus("Connected", true);
+    ws.send(JSON.stringify({ type: "start", language }));
     getAudioCtx();
   };
   ws.onclose = () => {
-    document.getElementById("status").textContent = "Reconnecting…";
+    setStatus("Reconnecting…", false);
     setTimeout(connect, 2000);
   };
   ws.onmessage = (event) => {
     const msg = JSON.parse(event.data);
-    if (msg.type === "reply") {
-      if (msg.transcript) {
-        const el = document.getElementById("user-text");
-        el.textContent = msg.transcript;
-        el.className = "";
-      }
-      if (msg.audio) playAudio(msg.audio, msg.text);
-      else if (msg.text) document.getElementById("agent-text").textContent = msg.text;
-      micBtn.disabled = false;
-      micBtn.textContent = "🎤 Hold to Talk";
-    }
-    if (msg.type === "status" || msg.type === "error") {
-      document.getElementById("user-text").textContent = msg.text;
-      micBtn.disabled = false;
-      micBtn.textContent = "🎤 Hold to Talk";
-    }
+    handleServerMessage(msg);
   };
 }
 
-// ─── Mic ─────────────────────────────────────────────────────────────────────
-let mediaRecorder = null;
-let audioChunks = [];
-let isRecording = false;
-let recordingStart = 0;
-const micBtn = document.getElementById("mic-btn");
+function handleServerMessage(msg) {
+  if (msg.type === "status" || msg.type === "error") {
+    setStatus(msg.text, msg.type !== "error");
+    return;
+  }
 
+  if (msg.type === "reply") {
+    // Show transcript
+    if (msg.transcript) {
+      const el = document.getElementById(
+        activeMicBtn?.id === "mic-btn-pack" ? "pack-transcript" : "voice-transcript"
+      );
+      if (el) el.textContent = `"${msg.transcript}"`;
+    }
+    // Show text reply
+    const replyEl = document.getElementById(
+      activeMicBtn?.id === "mic-btn-pack" ? "pack-reply" : "reply-text"
+    );
+    if (replyEl) {
+      replyEl.textContent = msg.text || "";
+      replyEl.classList.remove("empty");
+    }
+    // Play audio
+    if (msg.audio) playAudio(msg.audio);
+    // Render weather
+    if (msg.weather) renderWeather(msg.weather);
+    // Render packing
+    if (msg.packing) renderPacking(msg.packing);
+    // Re-enable mic
+    enableMic();
+  }
+
+  if (msg.type === "weather_data") {
+    renderWeather(msg.weather);
+  }
+}
+
+function setStatus(text, connected) {
+  document.getElementById("status-text").textContent = text;
+  const dot = document.getElementById("status-dot");
+  dot.className = "status-dot" + (connected ? " connected" : "");
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Mic recording
+// ═══════════════════════════════════════════════════════════════════════════════
 async function setupMic() {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   mediaRecorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
@@ -194,51 +829,314 @@ async function setupMic() {
       const duration_s = (Date.now() - recordingStart) / 1000;
       ws.send(JSON.stringify({ type: "recording_meta", duration_s }));
       ws.send(await blob.arrayBuffer());
-      const el = document.getElementById("user-text");
-      el.textContent = "Processing…";
-      el.className = "listening";
-      micBtn.disabled = true;
-      micBtn.textContent = "⏳ Processing…";
+      setStatus("Processing…", true);
     }
   };
 }
 
-function startRec() {
-  if (!mediaRecorder || isRecording || micBtn.disabled) return;
+function startRec(btn) {
+  if (!mediaRecorder || isRecording || btn.disabled) return;
   stopAudio();
+  activeMicBtn = btn;
   isRecording = true;
   audioChunks = [];
   recordingStart = Date.now();
   mediaRecorder.start();
-  micBtn.classList.add("recording");
-  micBtn.textContent = "🔴 Listening…";
-  const el = document.getElementById("user-text");
-  el.textContent = "Listening…";
-  el.className = "listening";
+  btn.classList.add("recording");
+  btn.textContent = "🔴";
+  const transcriptEl = document.getElementById(
+    btn.id === "mic-btn-pack" ? "pack-transcript" : "voice-transcript"
+  );
+  if (transcriptEl) transcriptEl.textContent = "Listening…";
 }
 
-function stopRec() {
+function stopRec(btn) {
   if (!mediaRecorder || !isRecording) return;
   isRecording = false;
   mediaRecorder.stop();
-  micBtn.classList.remove("recording");
-  micBtn.textContent = "🎤 Hold to Talk";
+  btn.classList.remove("recording");
+  btn.textContent = "🎤";
 }
 
-micBtn.addEventListener("touchstart", (e) => { e.preventDefault(); startRec(); });
-micBtn.addEventListener("touchend",   (e) => { e.preventDefault(); stopRec();  });
-micBtn.addEventListener("mousedown",  startRec);
-micBtn.addEventListener("mouseup",    stopRec);
+function enableMic() {
+  document.querySelectorAll(".mic-btn").forEach(b => { b.disabled = false; b.textContent = "🎤"; });
+}
 
-// ─── Boot ─────────────────────────────────────────────────────────────────────
-micBtn.addEventListener("click", async () => {
-  // First click: unlock AudioContext + request mic (iOS requires user gesture)
-  if (!mediaRecorder) {
-    getAudioCtx();
-    await setupMic().catch(e => { document.getElementById("status").textContent = "Mic denied: " + e.message; });
-    connect();
+function disableMic() {
+  document.querySelectorAll(".mic-btn").forEach(b => b.disabled = true);
+}
+
+function bindMicBtn(btn) {
+  btn.addEventListener("touchstart", (e) => { e.preventDefault(); startRec(btn); });
+  btn.addEventListener("touchend",   (e) => { e.preventDefault(); stopRec(btn); });
+  btn.addEventListener("mousedown",  () => startRec(btn));
+  btn.addEventListener("mouseup",    () => stopRec(btn));
+
+  // First click: unlock AudioContext + request mic
+  btn.addEventListener("click", async () => {
+    if (!mediaRecorder) {
+      getAudioCtx();
+      await setupMic().catch(e => setStatus("Mic denied: " + e.message, false));
+      if (!ws) connect();
+    }
+  }, { once: true });
+}
+
+bindMicBtn(document.getElementById("mic-btn"));
+bindMicBtn(document.getElementById("mic-btn-pack"));
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Destination search
+// ═══════════════════════════════════════════════════════════════════════════════
+document.getElementById("dest-search-btn").addEventListener("click", () => {
+  const dest = document.getElementById("dest-input").value.trim();
+  if (!dest || !ws) return;
+  if (ws.readyState !== 1) { connect(); return; }
+  ws.send(JSON.stringify({ type: "weather_request", destination: dest }));
+  setStatus(`Fetching weather for ${dest}…`, true);
+});
+document.getElementById("dest-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") document.getElementById("dest-search-btn").click();
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Render weather
+// ═══════════════════════════════════════════════════════════════════════════════
+function renderWeather(data) {
+  const loc = data.location;
+  const cur = data.current;
+
+  // Location
+  const locStr = [loc.name, loc.state || loc.country].filter(Boolean).join(", ");
+  document.getElementById("weather-location").textContent = `📍 ${locStr}`;
+  document.getElementById("weather-emoji").textContent = cur.emoji;
+  document.getElementById("weather-temp").textContent = `${cur.temp_c}°C`;
+  document.getElementById("weather-desc").textContent = cur.description;
+
+  document.getElementById("weather-meta").innerHTML = `
+    <span class="weather-meta-item">🌡️ Feels ${cur.feels_like_c}°C</span>
+    <span class="weather-meta-item">💧 ${cur.humidity}%</span>
+    <span class="weather-meta-item">💨 ${cur.wind_kph} km/h</span>
+  `;
+
+  // Hourly
+  document.getElementById("hourly-strip").innerHTML = data.hourly.slice(0, 12).map(h => {
+    const time = h.time.slice(11, 16);
+    return `<div class="hourly-item">
+      <div class="hourly-time">${time}</div>
+      <div class="hourly-emoji">${h.emoji}</div>
+      <div class="hourly-temp">${h.temp_c}°</div>
+    </div>`;
+  }).join("");
+
+  // Daily
+  document.getElementById("daily-list").innerHTML = data.daily.map(d => `
+    <div class="daily-item">
+      <div class="daily-label">${d.label}</div>
+      <div class="daily-emoji">${d.emoji}</div>
+      <div class="daily-desc">${d.description}</div>
+      <div class="daily-temps">${d.max_c}° <span>/ ${d.min_c}°</span></div>
+    </div>
+  `).join("");
+
+  document.getElementById("weather-card").style.display = "block";
+  document.getElementById("hourly-card").style.display = "block";
+  document.getElementById("daily-card").style.display = "block";
+
+  // Switch to weather tab
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.querySelector('[data-tab="weather"]').classList.add("active");
+  document.getElementById("page-weather").classList.add("active");
+
+  setStatus(`Weather loaded for ${loc.name}`, true);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Render packing list
+// ═══════════════════════════════════════════════════════════════════════════════
+function renderPacking(data) {
+  const wrap = document.getElementById("packing-list-wrap");
+  const list = document.getElementById("packing-list");
+
+  if (!data.categories || !data.categories.length) return;
+
+  list.innerHTML = data.categories.map(cat => `
+    <div class="pack-category">
+      <div class="pack-category-name">${cat.name}</div>
+      <div class="pack-items">
+        ${cat.items.map(item => `
+          <div class="pack-item" onclick="togglePackItem(this)">
+            <div class="pack-check">✓</div>
+            <span>${item}</span>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `).join("");
+
+  wrap.style.display = "block";
+
+  // Switch to pack tab
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.querySelector('[data-tab="pack"]').classList.add("active");
+  document.getElementById("page-pack").classList.add("active");
+}
+
+function togglePackItem(el) {
+  el.classList.toggle("checked");
+}
+
+document.getElementById("clear-pack-btn").addEventListener("click", () => {
+  document.querySelectorAll(".pack-item.checked").forEach(el => el.classList.remove("checked"));
+});
+document.getElementById("check-all-btn").addEventListener("click", () => {
+  document.querySelectorAll(".pack-item").forEach(el => el.classList.add("checked"));
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Document scan
+// ═══════════════════════════════════════════════════════════════════════════════
+document.getElementById("scan-zone").addEventListener("click", () => {
+  document.getElementById("scan-file").click();
+});
+document.getElementById("scan-file").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  await uploadScan(file);
+});
+
+async function uploadScan(file) {
+  const resultEl = document.getElementById("scan-result");
+  resultEl.style.display = "block";
+  resultEl.innerHTML = `<span class="spinner"></span> Scanning document…`;
+
+  const form = new FormData();
+  form.append("file", file);
+  form.append("language", language);
+
+  try {
+    const r = await fetch("/scan", { method: "POST", body: form });
+    const data = await r.json();
+
+    if (data.error) {
+      resultEl.innerHTML = `<span style="color:#E53935">Error: ${data.error}</span>`;
+      return;
+    }
+
+    const trip = data.trip || {};
+    const fields = [
+      ["Type",        trip.doc_type],
+      ["Destination", trip.destination],
+      ["Origin",      trip.origin],
+      ["Travel date", trip.travel_date],
+      ["Return date", trip.return_date],
+      ["Passenger",   trip.passenger],
+      ["Booking ref", trip.booking_ref],
+    ].filter(([, v]) => v);
+
+    resultEl.innerHTML = fields.map(([k, v]) => `
+      <div class="scan-field">
+        <span class="scan-field-label">${k}</span>
+        <span>${v}</span>
+      </div>
+    `).join("") || "No fields extracted.";
+
+    if (data.weather) renderWeather(data.weather);
+    if (data.announcement) {
+      const replyEl = document.getElementById("pack-reply");
+      if (replyEl) { replyEl.textContent = data.announcement; replyEl.classList.remove("empty"); }
+    }
+    if (data.audio) playAudio(data.audio);
+
+  } catch(err) {
+    resultEl.innerHTML = `<span style="color:#E53935">Scan failed: ${err.message}</span>`;
   }
-}, { once: true });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Group live location
+// ═══════════════════════════════════════════════════════════════════════════════
+document.getElementById("create-group-btn").addEventListener("click", async () => {
+  try {
+    const r = await fetch("/group/new");
+    const data = await r.json();
+    joinGroup(data.group_id, true);
+  } catch(e) {
+    setStatus("Could not create group", false);
+  }
+});
+
+document.getElementById("show-join-btn").addEventListener("click", () => {
+  document.getElementById("group-join-card").style.display = "block";
+  document.getElementById("group-join-toggle-card").style.display = "none";
+});
+
+document.getElementById("join-group-btn").addEventListener("click", () => {
+  const code = document.getElementById("group-code-input").value.trim().toUpperCase();
+  if (code.length === 6) joinGroup(code, false);
+});
+
+function joinGroup(id, created) {
+  groupId = id;
+  document.getElementById("group-code-display").textContent = id;
+  document.getElementById("group-active-card").style.display = "block";
+  document.getElementById("group-members-card").style.display = "block";
+  document.getElementById("group-create-card").style.display = "none";
+  document.getElementById("group-join-toggle-card").style.display = "none";
+  document.getElementById("group-join-card").style.display = "none";
+
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  groupWs = new WebSocket(`${proto}://${location.host}/group/${id}`);
+
+  groupWs.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === "member_joined" || msg.type === "member_left") {
+      memberCount = msg.count;
+      updateMembersList();
+    }
+  };
+
+  // Start sharing location
+  if (navigator.geolocation) {
+    navigator.geolocation.watchPosition((pos) => {
+      if (groupWs?.readyState === 1) {
+        groupWs.send(JSON.stringify({
+          type: "location",
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+          name: "Me",
+        }));
+      }
+    }, null, { enableHighAccuracy: true });
+  }
+}
+
+function updateMembersList() {
+  const el = document.getElementById("group-members-list");
+  if (memberCount <= 1) {
+    el.innerHTML = `<div style="font-size:0.82rem;color:var(--text-soft);font-style:italic">Waiting for others to join…</div>`;
+  } else {
+    el.innerHTML = Array.from({ length: memberCount }, (_, i) => `
+      <div class="group-member">
+        <div class="member-dot"></div>
+        <span>Member ${i + 1}</span>
+      </div>
+    `).join("");
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Language selection
+// ═══════════════════════════════════════════════════════════════════════════════
+document.getElementById("lang-select").addEventListener("change", (e) => {
+  language = e.target.value;
+  document.getElementById("lang-chip").textContent = `🌐 ${LANG_LABELS[language] || "EN"}`;
+  if (ws?.readyState === 1) {
+    ws.send(JSON.stringify({ type: "start", language }));
+  }
+});
 </script>
 </body>
 </html>
