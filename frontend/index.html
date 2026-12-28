@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Sarvam App</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0a0a0a; color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      min-height: 100dvh; display: flex; flex-direction: column;
+      align-items: center; padding: 32px 16px;
+    }
+    h1 { font-size: 1.1rem; font-weight: 700; color: #aaa; letter-spacing: 0.1em; margin-bottom: 32px; }
+
+    .box {
+      width: 100%; max-width: 400px;
+      background: #1a1a1a; border-radius: 16px;
+      padding: 20px; margin-bottom: 16px;
+    }
+    .box .label {
+      font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em;
+      text-transform: uppercase; margin-bottom: 10px;
+    }
+    #agent-box .label { color: #4ade80; }
+    #user-box  .label { color: #60a5fa; }
+
+    #agent-text, #user-text {
+      font-size: 1.1rem; line-height: 1.6; color: #f0f0f0;
+      min-height: 48px; display: block;
+    }
+    #user-text.listening { color: #60a5fa; font-style: italic; }
+
+    .btn {
+      width: 100%; max-width: 400px;
+      padding: 20px; border: none; border-radius: 16px;
+      font-size: 1rem; font-weight: 700; cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.1s, opacity 0.1s;
+      margin-bottom: 12px;
+    }
+    .btn:active { transform: scale(0.98); opacity: 0.85; }
+    #mic-btn { background: #1a1a1a; color: #fff; border: 2px solid #333; touch-action: none; }
+    #mic-btn.recording { background: #7c3aed; border-color: #a855f7; }
+    #mic-btn:disabled { opacity: 0.4; }
+
+    select {
+      width: 100%; max-width: 400px;
+      background: #1a1a1a; border: 1px solid #333; color: #fff;
+      border-radius: 12px; padding: 14px 16px; font-size: 1rem;
+      appearance: none; margin-bottom: 16px;
+    }
+    #status { font-size: 0.8rem; color: #444; text-align: center; }
+  </style>
+</head>
+<body>
+
+<h1>SARVAM APP</h1>
+
+<select id="language">
+  <option value="en-IN">English</option>
+  <option value="hi-IN">हिंदी — Hindi</option>
+  <option value="ta-IN">தமிழ் — Tamil</option>
+  <option value="te-IN">తెలుగు — Telugu</option>
+  <option value="kn-IN">ಕನ್ನಡ — Kannada</option>
+  <option value="ml-IN">മലയാളം — Malayalam</option>
+  <option value="bn-IN">বাংলা — Bengali</option>
+  <option value="mr-IN">मराठी — Marathi</option>
+  <option value="gu-IN">ગુજરાતી — Gujarati</option>
+  <option value="pa-IN">ਪੰਜਾਬੀ — Punjabi</option>
+  <option value="od-IN">ଓଡ଼ିଆ — Odia</option>
+</select>
+
+<div class="box" id="agent-box">
+  <div class="label">Agent</div>
+  <span id="agent-text">Press the mic to start…</span>
+</div>
+
+<div class="box" id="user-box">
+  <div class="label">You</div>
+  <span id="user-text">Hold mic button to speak</span>
+</div>
+
+<button class="btn" id="mic-btn">🎤 Hold to Talk</button>
+<p id="status">Not connected</p>
+
+<script>
+// ─── Audio engine ─────────────────────────────────────────────────────────────
+let audioCtx = null;
+let currentSrc = null;
+let typewriterTimer = null;
+
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+
+function base64ToArrayBuffer(b64) {
+  const binary = atob(b64);
+  const buf = new ArrayBuffer(binary.length);
+  const view = new Uint8Array(buf);
+  for (let i = 0; i < binary.length; i++) view[i] = binary.charCodeAt(i);
+  return buf;
+}
+
+function stopAudio() {
+  if (currentSrc) { try { currentSrc.stop(); } catch(_) {} currentSrc = null; }
+  if (typewriterTimer) { clearInterval(typewriterTimer); typewriterTimer = null; }
+}
+
+function typewriterSync(text, durationSec) {
+  const el = document.getElementById("agent-text");
+  const words = text.split(" ");
+  el.innerHTML = words.map(w => `<span style="opacity:0;transition:opacity 0.1s">${w}</span>`).join(" ");
+  const spans = el.querySelectorAll("span");
+  const interval = Math.max(60, (durationSec * 1000) / spans.length);
+  let i = 0;
+  typewriterTimer = setInterval(() => {
+    if (i < spans.length) { spans[i].style.opacity = "1"; i++; }
+    else { clearInterval(typewriterTimer); typewriterTimer = null; }
+  }, interval);
+}
+
+async function playAudio(b64, text) {
+  if (!b64) return;
+  stopAudio();
+  const ctx = getAudioCtx();
+  const decoded = await ctx.decodeAudioData(base64ToArrayBuffer(b64));
+  if (text) typewriterSync(text, decoded.duration);
+  const src = ctx.createBufferSource();
+  src.buffer = decoded;
+  src.connect(ctx.destination);
+  src.start(0);
+  currentSrc = src;
+  src.onended = () => { if (currentSrc === src) currentSrc = null; };
+}
+
+// ─── WebSocket ────────────────────────────────────────────────────────────────
+let ws = null;
+
+function connect() {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  ws = new WebSocket(`${proto}://${location.host}/ws`);
+
+  ws.onopen = () => {
+    document.getElementById("status").textContent = "Connected";
+    ws.send(JSON.stringify({ type: "start", language: document.getElementById("language").value }));
+    // Unlock AudioContext inside user-triggered open
+    getAudioCtx();
+  };
+  ws.onclose = () => {
+    document.getElementById("status").textContent = "Reconnecting…";
+    setTimeout(connect, 2000);
+  };
+  ws.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+    if (msg.type === "reply") {
+      if (msg.transcript) {
+        const el = document.getElementById("user-text");
+        el.textContent = msg.transcript;
+        el.className = "";
+      }
+      if (msg.audio) playAudio(msg.audio, msg.text);
+      else if (msg.text) document.getElementById("agent-text").textContent = msg.text;
+      micBtn.disabled = false;
+      micBtn.textContent = "🎤 Hold to Talk";
+    }
+    if (msg.type === "status" || msg.type === "error") {
+      document.getElementById("user-text").textContent = msg.text;
+      micBtn.disabled = false;
+      micBtn.textContent = "🎤 Hold to Talk";
+    }
+  };
+}
+
+// ─── Mic ─────────────────────────────────────────────────────────────────────
+let mediaRecorder = null;
+let audioChunks = [];
+let isRecording = false;
+let recordingStart = 0;
+const micBtn = document.getElementById("mic-btn");
+
+async function setupMic() {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  mediaRecorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
+  mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
+  mediaRecorder.onstop = async () => {
+    const blob = new Blob(audioChunks, { type: "audio/webm" });
+    audioChunks = [];
+    if (ws?.readyState === 1) {
+      const duration_s = (Date.now() - recordingStart) / 1000;
+      ws.send(JSON.stringify({ type: "recording_meta", duration_s }));
+      ws.send(await blob.arrayBuffer());
+      const el = document.getElementById("user-text");
+      el.textContent = "Processing…";
+      el.className = "listening";
+      micBtn.disabled = true;
+      micBtn.textContent = "⏳ Processing…";
+    }
+  };
+}
+
+function startRec() {
+  if (!mediaRecorder || isRecording || micBtn.disabled) return;
+  stopAudio();
+  isRecording = true;
+  audioChunks = [];
+  recordingStart = Date.now();
+  mediaRecorder.start();
+  micBtn.classList.add("recording");
+  micBtn.textContent = "🔴 Listening…";
+  const el = document.getElementById("user-text");
+  el.textContent = "Listening…";
+  el.className = "listening";
+}
+
+function stopRec() {
+  if (!mediaRecorder || !isRecording) return;
+  isRecording = false;
+  mediaRecorder.stop();
+  micBtn.classList.remove("recording");
+  micBtn.textContent = "🎤 Hold to Talk";
+}
+
+micBtn.addEventListener("touchstart", (e) => { e.preventDefault(); startRec(); });
+micBtn.addEventListener("touchend",   (e) => { e.preventDefault(); stopRec();  });
+micBtn.addEventListener("mousedown",  startRec);
+micBtn.addEventListener("mouseup",    stopRec);
+
+// ─── Boot ─────────────────────────────────────────────────────────────────────
+micBtn.addEventListener("click", async () => {
+  // First click: unlock AudioContext + request mic (iOS requires user gesture)
+  if (!mediaRecorder) {
+    getAudioCtx();
+    await setupMic().catch(e => { document.getElementById("status").textContent = "Mic denied: " + e.message; });
+    connect();
+  }
+}, { once: true });
+</script>
+</body>
+</html>
