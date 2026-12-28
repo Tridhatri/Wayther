@@ -818,16 +818,33 @@ function setStatus(text, connected) {
 // ═══════════════════════════════════════════════════════════════════════════════
 // Mic recording
 // ═══════════════════════════════════════════════════════════════════════════════
+function getSupportedMimeType() {
+  const types = ["audio/webm", "audio/mp4", "audio/aac", "audio/ogg"];
+  for (const t of types) {
+    if (MediaRecorder.isTypeSupported(t)) return t;
+  }
+  return "";
+}
+
 async function setupMic() {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  mediaRecorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
+  const mimeType = getSupportedMimeType();
+  mediaRecorder = mimeType
+    ? new MediaRecorder(stream, { mimeType })
+    : new MediaRecorder(stream);
+  const codec = mediaRecorder.mimeType.includes("mp4") ? "mp4"
+              : mediaRecorder.mimeType.includes("aac")  ? "aac"
+              : mediaRecorder.mimeType.includes("ogg")  ? "ogg"
+              : "webm";
+  mediaRecorder._codec = codec;
+
   mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
   mediaRecorder.onstop = async () => {
-    const blob = new Blob(audioChunks, { type: "audio/webm" });
+    const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType });
     audioChunks = [];
     if (ws?.readyState === 1) {
       const duration_s = (Date.now() - recordingStart) / 1000;
-      ws.send(JSON.stringify({ type: "recording_meta", duration_s }));
+      ws.send(JSON.stringify({ type: "recording_meta", duration_s, codec: mediaRecorder._codec }));
       ws.send(await blob.arrayBuffer());
       setStatus("Processing…", true);
     }
@@ -867,23 +884,33 @@ function disableMic() {
 }
 
 function bindMicBtn(btn) {
-  btn.addEventListener("touchstart", (e) => { e.preventDefault(); startRec(btn); });
-  btn.addEventListener("touchend",   (e) => { e.preventDefault(); stopRec(btn); });
-  btn.addEventListener("mousedown",  () => startRec(btn));
-  btn.addEventListener("mouseup",    () => stopRec(btn));
-
-  // First click: unlock AudioContext + request mic
-  btn.addEventListener("click", async () => {
+  btn.addEventListener("touchstart", async (e) => {
+    e.preventDefault();
+    getAudioCtx();
     if (!mediaRecorder) {
-      getAudioCtx();
-      await setupMic().catch(e => setStatus("Mic denied: " + e.message, false));
-      if (!ws) connect();
+      btn.textContent = "⏳";
+      await setupMic().catch(err => { setStatus("Mic denied: " + err.message, false); });
     }
-  }, { once: true });
+    startRec(btn);
+  });
+  btn.addEventListener("touchend", (e) => { e.preventDefault(); stopRec(btn); });
+
+  btn.addEventListener("mousedown", async () => {
+    getAudioCtx();
+    if (!mediaRecorder) {
+      btn.textContent = "⏳";
+      await setupMic().catch(err => { setStatus("Mic denied: " + err.message, false); });
+    }
+    startRec(btn);
+  });
+  btn.addEventListener("mouseup", () => stopRec(btn));
 }
 
 bindMicBtn(document.getElementById("mic-btn"));
 bindMicBtn(document.getElementById("mic-btn-pack"));
+
+// Connect on page load
+connect();
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Destination search

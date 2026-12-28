@@ -35,33 +35,35 @@ def _encode_file(file_bytes: bytes, filename: str) -> dict:
 
 
 async def _submit_doc_job(file_bytes: bytes, filename: str, prompt: str) -> str:
-    """Submit a Document AI job, return job_id."""
-    encoded = _encode_file(file_bytes, filename)
-    payload = {
-        "document": encoded,
-        "prompt":   prompt,
-    }
-    async with httpx.AsyncClient(timeout=30, headers=HEADERS) as client:
-        r = await client.post(f"{BASE_URL}/doc-ai/v1/job", json=payload)
+    """Submit a Document AI extract job, return request_id."""
+    ext = filename.rsplit(".", 1)[-1].lower()
+    mime_map = {"pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg"}
+    mime = mime_map.get(ext, "application/pdf")
+    async with httpx.AsyncClient(timeout=60, headers=HEADERS) as client:
+        r = await client.post(
+            f"{BASE_URL}/doc-ai/v1/job/parse",
+            files={"file": (filename, file_bytes, mime)},
+        )
         r.raise_for_status()
-        return r.json()["job_id"]
+        data = r.json()
+        return data.get("request_id") or data.get("job_id") or data.get("id")
 
 
-async def _poll_doc_job(job_id: str, max_wait: int = 60) -> dict:
+async def _poll_doc_job(request_id: str, max_wait: int = 90) -> dict:
     """Poll Document AI job until done, return result dict."""
     deadline = time.time() + max_wait
     async with httpx.AsyncClient(timeout=10, headers=HEADERS) as client:
         while time.time() < deadline:
-            r = await client.get(f"{BASE_URL}/doc-ai/v1/job/{job_id}")
+            r = await client.get(f"{BASE_URL}/doc-ai/v1/job/{request_id}")
             r.raise_for_status()
             data = r.json()
-            status = data.get("status")
-            if status == "completed":
+            status = data.get("status", "").lower()
+            if status in ("completed", "done", "success"):
                 return data
-            if status == "failed":
+            if status in ("failed", "error"):
                 raise RuntimeError(f"Document AI job failed: {data.get('error')}")
-            await asyncio.sleep(2)
-    raise TimeoutError(f"Document AI job {job_id} timed out after {max_wait}s")
+            await asyncio.sleep(3)
+    raise TimeoutError(f"Document AI job timed out after {max_wait}s")
 
 
 async def extract_travel_doc(file_bytes: bytes, filename: str) -> dict:
@@ -92,10 +94,15 @@ async def extract_travel_doc(file_bytes: bytes, filename: str) -> dict:
 
 Return only valid JSON with these exact keys."""
 
-    job_id = await _submit_doc_job(file_bytes, filename, prompt)
-    result = await _poll_doc_job(job_id)
+    request_id = await _submit_doc_job(file_bytes, filename, prompt)
+    result = await _poll_doc_job(request_id)
 
-    raw_text = result.get("result", "") or result.get("output", "") or ""
+    # Parse endpoint returns text in various keys depending on API version
+    raw_text = (
+        result.get("text") or result.get("result") or
+        result.get("output") or result.get("parsed_text") or
+        result.get("content") or str(result)
+    )
 
     # Try to parse the JSON the model returned
     import json, re

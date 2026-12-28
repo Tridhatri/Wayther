@@ -36,17 +36,42 @@ WMO_EMOJI = {
 }
 
 
+INDIA_BIAS_CITIES = {
+    "goa", "pune", "nashik", "nagpur", "aurangabad", "surat", "vadodara",
+    "rajkot", "patna", "bhopal", "indore", "agra", "varanasi", "lucknow",
+    "kanpur", "allahabad", "prayagraj", "dehradun", "shimla", "manali",
+    "dharamshala", "mussoorie", "ooty", "kodaikanal", "coorg", "munnar",
+    "pondicherry", "puducherry", "mysore", "mysuru", "hubli", "mangalore",
+    "vizag", "visakhapatnam", "vijayawada", "tirupati", "madurai", "coimbatore",
+    "trichy", "tiruchirappalli", "thrissur", "kozhikode", "calicut",
+    "kochi", "cochin", "trivandrum", "thiruvananthapuram", "bhubaneswar",
+    "cuttack", "guwahati", "imphal", "shillong", "aizawl", "kohima",
+    "gangtok", "itanagar", "agartala", "port blair",
+}
+
+
 async def geocode(city: str) -> Optional[dict]:
-    """Return {name, country, lat, lon, timezone} for the best match, or None."""
+    """Return {name, country, lat, lon, timezone} for the best match, or None.
+    Biases towards India for known Indian city names."""
+    # If it looks like an Indian city with no country qualifier, add India hint
+    query = city
+    if city.lower().split(",")[0].strip() in INDIA_BIAS_CITIES:
+        query = f"{city}, India"
+
     async with httpx.AsyncClient(timeout=10) as client:
+        # First try with India bias
         r = await client.get(GEOCODING_URL, params={
-            "name": city, "count": 1, "language": "en", "format": "json"
+            "name": query, "count": 5, "language": "en", "format": "json"
         })
         r.raise_for_status()
-        results = r.json().get("results")
-        if not results:
+        results = r.json().get("results") or []
+
+        # Prefer India results
+        india_results = [loc for loc in results if loc.get("country_code") == "IN"]
+        loc = (india_results or results or [None])[0]
+        if not loc:
             return None
-        loc = results[0]
+
         return {
             "name":     loc.get("name", city),
             "country":  loc.get("country", ""),

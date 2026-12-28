@@ -115,6 +115,7 @@ async def websocket_endpoint(websocket: WebSocket):
     history = []
     language = "en-IN"
     pending_duration = 0.0
+    pending_codec = "webm"
 
     try:
         while True:
@@ -126,19 +127,19 @@ async def websocket_endpoint(websocket: WebSocket):
                 # ── Binary: audio bytes ──────────────────────────────────────
                 if message.get("bytes"):
                     audio_bytes = message["bytes"]
-                    log.info(f"[STT] {len(audio_bytes)} bytes, {pending_duration:.1f}s")
+                    log.info(f"[STT] {len(audio_bytes)} bytes, {pending_duration:.1f}s, codec={pending_codec}")
 
                     if language == "en-IN":
                         result = await sarvam.speech_to_text_async(
                             audio_bytes, language_code=language,
-                            codec="webm", word_timestamps=True,
+                            codec=pending_codec, word_timestamps=True,
                         )
                         transcript, _ = result if isinstance(result, tuple) else (result, [])
                         english_text = transcript
                     else:
-                        english_text = await sarvam.speech_to_text_translate_async(audio_bytes, codec="webm")
+                        english_text = await sarvam.speech_to_text_translate_async(audio_bytes, codec=pending_codec)
                         transcript = await sarvam.speech_to_text_async(
-                            audio_bytes, language_code=language, codec="webm"
+                            audio_bytes, language_code=language, codec=pending_codec
                         )
                         if isinstance(transcript, tuple):
                             transcript = transcript[0]
@@ -232,6 +233,7 @@ async def websocket_endpoint(websocket: WebSocket):
 
                     elif msg_type == "recording_meta":
                         pending_duration = data.get("duration_s", 0.0)
+                        pending_codec = data.get("codec", "webm")
 
                     elif msg_type == "message":
                         text = data.get("text", "")
