@@ -1382,28 +1382,144 @@ function updateWeather(data) {
   document.getElementById('weatherNoDest').style.display = 'none';
   document.getElementById('weatherContent').classList.add('show');
 
-  const city = data.city || data.destination || state.destination || '—';
-  const temp = data.current_temp ?? data.temperature ?? data.temp ?? '—';
-  const condition = data.condition || data.description || '—';
-  const feelsLike = data.feels_like ?? data.feelsLike ?? '—';
-  const wind = data.wind_speed ?? data.wind ?? '—';
-  const uv = data.uv_index ?? data.uv ?? 3;
+  // Support both legacy flat shape and new nested shape from weather.py
+  const loc     = data.location || {};
+  const cur     = data.current  || {};
+  const city    = loc.name  || data.city || data.destination || state.destination || '—';
+  const state_  = loc.state || '';
+  const country = loc.country || '';
+  const temp    = cur.temp_c    ?? data.current_temp ?? data.temperature ?? data.temp ?? '—';
+  const condition = cur.description || data.condition || data.description || '—';
+  const feelsLike = cur.feels_like_c ?? data.feels_like ?? data.feelsLike ?? '—';
+  const wind    = cur.wind_kph  ?? data.wind_speed ?? data.wind ?? '—';
+  const humidity = cur.humidity ?? data.humidity ?? '—';
+  const uv      = (data.daily || [])[0]?.uv_index ?? data.uv_index ?? data.uv ?? 3;
 
-  document.getElementById('wCity').textContent = city;
+  // Sunrise/sunset from today's daily entry
+  const todayDaily = (data.daily || [])[0] || {};
+  const sunrise = todayDaily.sunrise || data.sunrise || '06:30';
+  const sunset  = todayDaily.sunset  || data.sunset  || '18:30';
+
+  const cityLine = state_ ? `${city}, ${state_}` : city;
+  document.getElementById('wCity').textContent = cityLine;
   document.getElementById('wTemp').textContent = formatTemp(temp) + '°';
   document.getElementById('wCondition').textContent = condition;
-  document.getElementById('wFeels').textContent = `Feels like ${formatTemp(feelsLike)}° · Wind ${wind} km/h`;
-  document.getElementById('sunriseLabel').textContent = `Mild sun · UV ${uv}`;
+  document.getElementById('wFeels').textContent =
+    `Feels like ${formatTemp(feelsLike)}° · ${humidity}% humidity · Wind ${wind} km/h`;
+  document.getElementById('sunriseLabel').textContent = `UV index ${uv}`;
 
   if (!state.destination) state.destination = city;
 
-  renderSunriseArc(data.sunrise || '06:30', data.sunset || '18:30');
+  renderSunriseArc(sunrise, sunset);
   renderHourly(data.hourly || generateHourly(temp));
-  renderWeekly(data.weekly || data.forecast || generateWeekly(temp));
+  renderWeekly(data.daily || data.weekly || data.forecast || generateWeekly(temp));
+
+  // ── AQI card ──────────────────────────────────────────────────────────────
+  renderAQI(data.air || null);
+
+  // ── Climate normals card ───────────────────────────────────────────────────
+  renderClimateNormals(data.climate || null, temp);
+
+  // ── Data attribution + timestamp ──────────────────────────────────────────
+  renderAttribution(data.fetched_at || null, data.source || null);
 
   document.getElementById('tripCard').classList.add('show');
   document.getElementById('tripDest').textContent = city;
   document.getElementById('tripTemp').textContent = formatTemp(temp) + '°';
+}
+
+function renderAQI(air) {
+  let el = document.getElementById('aqiCard');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'aqiCard';
+    el.style.cssText = 'margin:12px 16px 0;border-radius:16px;padding:16px;background:rgba(255,255,255,0.12);backdrop-filter:blur(12px);color:white;';
+    const wContent = document.getElementById('weatherContent');
+    // Insert after the weekly section
+    wContent.appendChild(el);
+  }
+  if (!air) { el.style.display = 'none'; return; }
+  el.style.display = 'block';
+  el.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <span style="font-weight:700;font-size:15px;">Air Quality</span>
+      <span style="font-size:11px;opacity:0.6;">Real-time</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div style="font-size:36px;">${air.emoji || '🌫️'}</div>
+      <div>
+        <div style="font-size:28px;font-weight:800;line-height:1;">${air.aqi}</div>
+        <div style="font-size:13px;font-weight:600;color:${air.color || '#fff'};">${air.label}</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px;">
+      ${[['PM2.5', air.pm2_5, 'µg/m³'], ['PM10', air.pm10, 'µg/m³'], ['Ozone', air.ozone, 'µg/m³']].map(([k,v,u]) => `
+        <div style="background:rgba(255,255,255,0.08);border-radius:10px;padding:8px;text-align:center;">
+          <div style="font-size:11px;opacity:0.6;">${k}</div>
+          <div style="font-size:15px;font-weight:700;">${v ?? '—'}</div>
+          <div style="font-size:9px;opacity:0.5;">${u}</div>
+        </div>`).join('')}
+    </div>
+  `;
+}
+
+function renderClimateNormals(climate, currentTemp) {
+  let el = document.getElementById('climateCard');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'climateCard';
+    el.style.cssText = 'margin:12px 16px 0;border-radius:16px;padding:16px;background:rgba(255,255,255,0.10);backdrop-filter:blur(12px);color:white;';
+    document.getElementById('weatherContent').appendChild(el);
+  }
+  if (!climate) { el.style.display = 'none'; return; }
+  el.style.display = 'block';
+  const month = new Date().toLocaleString('default', { month: 'long' });
+  const curC = parseFloat(currentTemp);
+  const avgMid = (climate.avg_max_c + climate.avg_min_c) / 2;
+  const diff = isNaN(curC) ? null : Math.round(curC - avgMid);
+  const diffStr = diff === null ? '' : diff > 0 ? ` · ${diff}° warmer than usual` : diff < 0 ? ` · ${Math.abs(diff)}° cooler than usual` : ' · About average';
+  el.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <span style="font-weight:700;font-size:15px;">${month} Historical Average</span>
+      <span style="font-size:10px;opacity:0.5;">${climate.source_years}</span>
+    </div>
+    <div style="display:flex;gap:16px;align-items:center;">
+      <div style="text-align:center;">
+        <div style="font-size:11px;opacity:0.6;">High</div>
+        <div style="font-size:22px;font-weight:800;">${formatTemp(climate.avg_max_c)}°</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-size:11px;opacity:0.6;">Low</div>
+        <div style="font-size:22px;font-weight:800;">${formatTemp(climate.avg_min_c)}°</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-size:11px;opacity:0.6;">Rain/day</div>
+        <div style="font-size:22px;font-weight:800;">${climate.avg_precip_mm}mm</div>
+      </div>
+    </div>
+    ${diffStr ? `<div style="margin-top:8px;font-size:12px;opacity:0.7;">📊 ${diffStr.replace(' · ', '')}</div>` : ''}
+  `;
+}
+
+function renderAttribution(fetchedAt, source) {
+  let el = document.getElementById('attributionRow');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'attributionRow';
+    el.style.cssText = 'margin:12px 16px 20px;display:flex;justify-content:space-between;align-items:center;';
+    document.getElementById('weatherContent').appendChild(el);
+  }
+  const timeStr = fetchedAt
+    ? (() => {
+        const d = new Date(fetchedAt);
+        const mins = Math.round((Date.now() - d.getTime()) / 60000);
+        return mins < 1 ? 'Just now' : `${mins}m ago`;
+      })()
+    : '';
+  el.innerHTML = `
+    <span style="font-size:11px;color:rgba(255,255,255,0.45);">Updated ${timeStr}</span>
+    <span style="font-size:10px;color:rgba(255,255,255,0.35);">${source || 'Open-Meteo · CC BY 4.0'}</span>
+  `;
 }
 
 function formatTemp(t) {
@@ -1440,27 +1556,38 @@ function renderSunriseArc(sunrise, sunset) {
 
 function renderHourly(hours) {
   const container = document.getElementById('hourlyScroll');
-  container.innerHTML = hours.slice(0, 12).map(h =>
-    `<div class="hourly-item">
-      <span class="hourly-time">${h.time}</span>
+  container.innerHTML = hours.slice(0, 12).map(h => {
+    // Support both new shape (temp_c, time ISO) and legacy (temp, time label)
+    const tempVal = h.temp_c ?? h.temp;
+    const timeRaw = h.time || '';
+    let timeLabel = timeRaw;
+    if (timeRaw.includes('T')) {
+      const hr = parseInt(timeRaw.slice(11, 13), 10);
+      timeLabel = hr === 0 ? '12am' : hr < 12 ? `${hr}am` : hr === 12 ? '12pm' : `${hr-12}pm`;
+    }
+    return `<div class="hourly-item">
+      <span class="hourly-time">${timeLabel}</span>
       <span class="hourly-emoji">${h.emoji || '⛅'}</span>
-      <span class="hourly-temp">${formatTemp(h.temp)}°</span>
-    </div>`
-  ).join('');
+      <span class="hourly-temp">${formatTemp(tempVal)}°</span>
+    </div>`;
+  }).join('');
 }
 
 function renderWeekly(days) {
   const container = document.getElementById('weeklyBars');
-  const maxTemp = Math.max(...days.map(d => parseFloat(d.max || d.temp || 30)));
-  const today = new Date().getDay();
-  const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  // Support both new shape (max_c, label) and legacy (max, day)
+  const maxTemp = Math.max(...days.map(d => parseFloat(d.max_c ?? d.max ?? d.temp ?? 30)));
   container.innerHTML = days.slice(0, 7).map((d, i) => {
-    const pct = Math.max(20, ((d.max || d.temp || 25) / maxTemp) * 70);
+    const maxVal = d.max_c ?? d.max ?? d.temp ?? 25;
+    const pct = Math.max(20, (parseFloat(maxVal) / maxTemp) * 70);
     const isToday = i === 0;
-    return `<div class="weekly-day">
-      <span class="weekly-day-max">${formatTemp(d.max || d.temp)}°</span>
+    const dayLabel = d.label || d.day || (isToday ? 'Today' : '—');
+    const rainPct = d.precip_mm > 0.5 ? Math.min(99, Math.round(d.precip_mm * 10)) : null;
+    return `<div class="weekly-day" title="${d.description || ''}">
+      <span class="weekly-day-max">${formatTemp(maxVal)}°</span>
       <div class="weekly-bar ${isToday ? 'today' : ''}" style="height:${pct}px"></div>
-      <span class="weekly-day-name">${isToday ? 'Today' : (d.day || dayNames[(today + i) % 7])}</span>
+      <span class="weekly-day-name">${dayLabel}</span>
+      ${rainPct ? `<span style="font-size:9px;color:#93c5fd;margin-top:2px;">${rainPct}%</span>` : ''}
     </div>`;
   }).join('');
 }
@@ -1494,7 +1621,9 @@ function updatePacking(data) {
   state.packingData = data;
   document.getElementById('packBadge').classList.add('show');
 
-  if (data.forecast) renderForecastRows(data.forecast);
+  // Use daily data from weatherData for forecast rows if available
+  const daily = (state.weatherData || {}).daily || data.forecast || [];
+  if (daily.length) renderForecastRows(daily);
   if (data.categories) renderPacking(data.categories);
   else if (data.items) renderPackingFromItems(data.items);
   else renderDefaultPacking();
@@ -1502,15 +1631,21 @@ function updatePacking(data) {
 
 function renderForecastRows(forecast) {
   const container = document.getElementById('forecastRows');
-  const condEmoji = c => ({ sunny:'☀️', clear:'☀️', cloudy:'☁️', rain:'🌧️', snow:'❄️', windy:'💨', partly_cloudy:'⛅' }[c?.toLowerCase()] || '⛅');
-  container.innerHTML = (forecast || []).slice(0, 7).map(d =>
-    `<div class="forecast-row">
-      <span class="forecast-day">${d.day || d.date || '—'}</span>
-      <span class="forecast-icon">${condEmoji(d.condition)}</span>
-      <span class="forecast-temps">${formatTemp(d.max || d.high)}° / ${formatTemp(d.min || d.low)}°</span>
-      <span class="forecast-rain">${d.rain_chance || d.rain || 0}% rain</span>
-    </div>`
-  ).join('');
+  container.innerHTML = (forecast || []).slice(0, 7).map(d => {
+    // Support both new shape (max_c, label, emoji) and legacy
+    const maxVal  = d.max_c ?? d.max ?? d.high ?? '—';
+    const minVal  = d.min_c ?? d.min ?? d.low  ?? '—';
+    const label   = d.label || d.day || d.date || '—';
+    const emoji   = d.emoji || '⛅';
+    const rain    = d.precip_mm != null ? `${Math.min(99, Math.round(d.precip_mm * 8))}%` : (d.rain_chance || d.rain || '0%');
+    const uv      = d.uv_index != null ? `UV ${d.uv_index}` : '';
+    return `<div class="forecast-row">
+      <span class="forecast-day">${label}</span>
+      <span class="forecast-icon">${emoji}</span>
+      <span class="forecast-temps">${formatTemp(maxVal)}° / ${formatTemp(minVal)}°</span>
+      <span class="forecast-rain">${rain} rain${uv ? ' · ' + uv : ''}</span>
+    </div>`;
+  }).join('');
 }
 
 function renderPacking(categories) {
