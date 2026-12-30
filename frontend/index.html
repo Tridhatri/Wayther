@@ -1,1446 +1,1752 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Wayther</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&family=Playfair+Display:ital,wght@0,600;1,500&display=swap" rel="stylesheet" />
-  <style>
-    /* ── Design tokens ───────────────────────────────────────────────────── */
-    :root {
-      --cobalt:     #0B3D91;
-      --sky:        #4F9DD9;
-      --light-blue: #A9D6F0;
-      --ice:        #E6F4FB;
-      --mist:       #F8FBFF;
-      --white:      #ffffff;
-      --text:       #0B2545;
-      --text-soft:  #4A6080;
-      --radius:     16px;
-      --radius-sm:  10px;
-      --shadow:     0 4px 24px rgba(11,61,145,0.10);
-      --shadow-lg:  0 8px 40px rgba(11,61,145,0.16);
-    }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Wayther — AI Travel Companion</title>
+<style>
+:root {
+  --navy: #1B2744;
+  --blue: #2563eb;
+  --steel: #4a6fa5;
+  --accent: #60a5fa;
+  --sand: #d4956a;
+  --topo-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cpath d='M0 200 Q100 150 200 200 Q300 250 400 200' fill='none' stroke='rgba(255,255,255,0.08)' stroke-width='1.5'/%3E%3Cpath d='M0 240 Q100 190 200 240 Q300 290 400 240' fill='none' stroke='rgba(255,255,255,0.06)' stroke-width='1.5'/%3E%3Cpath d='M0 160 Q100 110 200 160 Q300 210 400 160' fill='none' stroke='rgba(255,255,255,0.06)' stroke-width='1.5'/%3E%3Cpath d='M0 280 Q100 230 200 280 Q300 330 400 280' fill='none' stroke='rgba(255,255,255,0.05)' stroke-width='1'/%3E%3Cpath d='M0 120 Q100 70 200 120 Q300 170 400 120' fill='none' stroke='rgba(255,255,255,0.05)' stroke-width='1'/%3E%3C/svg%3E");
+}
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  height: 100%;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #0d1526;
+  display: flex;
+  justify-content: center;
+}
+#app {
+  width: 100%;
+  max-width: 430px;
+  height: 100vh;
+  height: 100dvh;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
 
-    /* ── Reset ───────────────────────────────────────────────────────────── */
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; overflow: hidden; }
-    body {
-      font-family: 'Montserrat', sans-serif;
-      background: var(--ice);
-      color: var(--text);
-      display: flex;
-      flex-direction: column;
-      max-width: 480px;
-      margin: 0 auto;
-    }
+/* ── SCREENS ── */
+.screen {
+  display: none;
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-bottom: 90px;
+  position: relative;
+}
+.screen.active { display: flex; flex-direction: column; }
 
-    /* ── Header ──────────────────────────────────────────────────────────── */
-    .header {
-      background: var(--cobalt);
-      color: white;
-      padding: 16px 20px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-shrink: 0;
-    }
-    .header-logo {
-      font-family: 'Playfair Display', serif;
-      font-size: 1.5rem;
-      font-weight: 600;
-      letter-spacing: 0.03em;
-    }
-    .header-logo span { color: var(--light-blue); }
-    .lang-chip {
-      background: rgba(255,255,255,0.15);
-      border: 1px solid rgba(255,255,255,0.3);
-      border-radius: 20px;
-      padding: 4px 12px;
-      font-size: 0.72rem;
-      font-weight: 700;
-      color: white;
-      cursor: pointer;
-    }
+/* ── BOTTOM NAV ── */
+#bottom-nav {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+  max-width: 398px;
+  background: var(--navy);
+  border-radius: 32px;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  padding: 10px 8px;
+  z-index: 1000;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+}
+.nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 40px;
+  border-radius: 20px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+  transition: background 0.2s;
+}
+.nav-btn.active { background: rgba(255,255,255,0.18); }
+.nav-btn svg { width: 22px; height: 22px; fill: none; stroke: white; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.nav-btn.active svg { stroke: white; }
+.pack-badge {
+  display: none;
+  position: absolute;
+  top: 4px; right: 6px;
+  width: 8px; height: 8px;
+  background: #f97316;
+  border-radius: 50%;
+  border: 2px solid var(--navy);
+}
+.pack-badge.show { display: block; }
 
-    /* ── Tab bar ─────────────────────────────────────────────────────────── */
-    .tab-bar {
-      background: var(--white);
-      display: flex;
-      border-bottom: 1px solid var(--light-blue);
-      flex-shrink: 0;
-    }
-    .tab {
-      flex: 1;
-      padding: 10px 4px 8px;
-      text-align: center;
-      cursor: pointer;
-      font-size: 0.65rem;
-      font-weight: 700;
-      color: var(--text-soft);
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      border-bottom: 3px solid transparent;
-      transition: color 0.2s, border-color 0.2s;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .tab .tab-icon { font-size: 1.3rem; display: block; margin-bottom: 2px; }
-    .tab.active { color: var(--cobalt); border-bottom-color: var(--cobalt); }
+/* ── LOGO ── */
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.logo-text {
+  font-size: 22px;
+  font-weight: 800;
+  color: white;
+  letter-spacing: -0.5px;
+}
+.logo svg { width: 32px; height: 32px; }
 
-    /* ── Scroll area ─────────────────────────────────────────────────────── */
-    .pages { flex: 1; overflow: hidden; position: relative; }
-    .page {
-      position: absolute; inset: 0;
-      overflow-y: auto; -webkit-overflow-scrolling: touch;
-      padding: 16px;
-      display: none;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .page.active { display: flex; }
+/* ════════════════════════
+   TAB 1 — HOME
+════════════════════════ */
+#screen-home {
+  background: var(--navy);
+  background-image: var(--topo-bg);
+  background-size: 400px 400px;
+}
+.home-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 56px 20px 16px;
+}
+.hamburger { background: none; border: none; cursor: pointer; display: flex; flex-direction: column; gap: 5px; }
+.hamburger span { display: block; width: 24px; height: 2px; background: white; border-radius: 2px; }
 
-    /* ── Cards ───────────────────────────────────────────────────────────── */
-    .card {
-      background: var(--white);
-      border-radius: var(--radius);
-      padding: 16px;
-      box-shadow: var(--shadow);
-    }
-    .card-title {
-      font-size: 0.7rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--sky);
-      margin-bottom: 10px;
-    }
+.home-hero {
+  text-align: center;
+  padding: 24px 20px 8px;
+}
+.home-hero h1 {
+  font-size: 36px;
+  font-weight: 800;
+  color: white;
+  line-height: 1.1;
+  margin-bottom: 8px;
+}
+.home-hero p {
+  color: rgba(255,255,255,0.6);
+  font-size: 15px;
+}
 
-    /* ── Voice button ────────────────────────────────────────────────────── */
-    .voice-wrap {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 12px;
-      padding: 8px 0;
-    }
-    .mic-ring {
-      position: relative;
-      width: 88px; height: 88px;
-      display: flex; align-items: center; justify-content: center;
-    }
-    .mic-ring-pulse {
-      position: absolute; inset: -8px;
-      border-radius: 50%;
-      background: rgba(11,61,145,0.12);
-      transform: scale(0);
-      transition: transform 0.2s ease;
-      pointer-events: none;
-    }
-    .mic-ring.recording .mic-ring-pulse {
-      transform: scale(1);
-      animation: ring-pulse 1.4s ease-in-out infinite;
-    }
-    @keyframes ring-pulse {
-      0%, 100% { transform: scale(1);    opacity: 0.5; }
-      50%       { transform: scale(1.18); opacity: 0.15; }
-    }
-    .mic-btn {
-      width: 80px; height: 80px;
-      border-radius: 50%;
-      background: var(--cobalt);
-      border: none;
-      cursor: pointer;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 2rem;
-      box-shadow: 0 6px 24px rgba(11,61,145,0.4);
-      transition: transform 0.15s, background 0.2s, box-shadow 0.2s;
-      -webkit-tap-highlight-color: transparent;
-      touch-action: manipulation;
-      flex-shrink: 0;
-      position: relative;
-      z-index: 1;
-    }
-    .mic-btn:active { transform: scale(0.93); }
-    .mic-btn.recording {
-      background: #E53935;
-      box-shadow: 0 6px 28px rgba(229,57,53,0.5);
-    }
-    .mic-btn.processing {
-      background: var(--sky);
-      box-shadow: 0 6px 24px rgba(79,157,217,0.4);
-    }
-    .mic-btn:disabled { opacity: 0.5; pointer-events: none; }
+.lang-select-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 12px 20px 0;
+}
+.lang-select {
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.2);
+  color: white;
+  border-radius: 20px;
+  padding: 6px 14px;
+  font-size: 13px;
+  outline: none;
+  cursor: pointer;
+}
+.lang-select option { background: var(--navy); color: white; }
 
-    /* Waveform bars */
-    .waveform {
-      display: flex;
-      align-items: center;
-      gap: 3px;
-      height: 28px;
-      opacity: 0;
-      transition: opacity 0.2s;
-    }
-    .waveform.active { opacity: 1; }
-    .waveform-bar {
-      width: 4px;
-      border-radius: 2px;
-      background: var(--sky);
-      height: 6px;
-      transition: height 0.08s ease;
-    }
+/* Mic area */
+.mic-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 20px 16px;
+  gap: 20px;
+}
+.mic-wrap {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mic-ring {
+  position: absolute;
+  width: 80px; height: 80px;
+  border-radius: 50%;
+  background: rgba(96,165,250,0.25);
+  animation: none;
+}
+.mic-ring.pulse { animation: micPulse 1.2s ease-in-out infinite; }
+@keyframes micPulse {
+  0%,100% { transform: scale(1); opacity: 0.6; }
+  50% { transform: scale(1.4); opacity: 0.1; }
+}
+.mic-btn {
+  width: 60px; height: 60px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--steel), var(--accent));
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 20px rgba(37,99,235,0.5);
+  position: relative;
+  z-index: 1;
+  transition: transform 0.15s;
+}
+.mic-btn:active { transform: scale(0.93); }
+.mic-btn.recording { background: linear-gradient(135deg, #ef4444, #f97316); }
+.mic-btn svg { width: 26px; height: 26px; fill: white; }
 
-    .voice-hint {
-      font-size: 0.72rem;
-      color: var(--text-soft);
-      text-align: center;
-      transition: color 0.2s;
-    }
-    .voice-hint.recording { color: #E53935; font-weight: 700; }
-    .voice-hint.processing { color: var(--sky); }
-    .voice-transcript {
-      font-size: 0.88rem;
-      color: var(--text);
-      text-align: center;
-      min-height: 20px;
-      font-style: italic;
-      line-height: 1.5;
-    }
+.waveform {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+}
+.waveform .bar {
+  width: 4px;
+  border-radius: 2px;
+  background: rgba(96,165,250,0.5);
+  height: 6px;
+  transition: height 0.08s;
+}
+.waveform.active .bar { background: var(--accent); }
 
-    /* ── AI reply bubble ─────────────────────────────────────────────────── */
-    .reply-bubble {
-      background: var(--ice);
-      border-left: 3px solid var(--sky);
-      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-      padding: 12px 14px;
-      font-size: 0.9rem;
-      line-height: 1.6;
-      color: var(--text);
-      min-height: 48px;
-    }
-    .reply-bubble.empty { color: var(--text-soft); font-style: italic; }
+.status-text {
+  color: rgba(255,255,255,0.5);
+  font-size: 13px;
+  text-align: center;
+}
 
-    /* ── Destination search ──────────────────────────────────────────────── */
-    .search-row {
-      display: flex;
-      gap: 8px;
-    }
-    .search-input {
-      flex: 1;
-      padding: 12px 14px;
-      border: 1.5px solid var(--light-blue);
-      border-radius: var(--radius-sm);
-      font-family: 'Montserrat', sans-serif;
-      font-size: 0.9rem;
-      color: var(--text);
-      background: var(--mist);
-      outline: none;
-    }
-    .search-input:focus { border-color: var(--sky); }
-    .search-btn {
-      padding: 12px 16px;
-      background: var(--cobalt);
-      color: white;
-      border: none;
-      border-radius: var(--radius-sm);
-      font-weight: 700;
-      font-size: 0.85rem;
-      cursor: pointer;
-    }
+/* Transcript bubble */
+.transcript-bubble {
+  display: none;
+  margin: 0 20px;
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 16px;
+  padding: 12px 16px;
+  color: rgba(255,255,255,0.8);
+  font-size: 14px;
+  font-style: italic;
+}
+.transcript-bubble.show { display: block; }
 
-    /* ── Current weather card ────────────────────────────────────────────── */
-    .weather-current {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-    .weather-emoji { font-size: 3rem; }
-    .weather-temp {
-      font-size: 2.4rem;
-      font-weight: 800;
-      color: var(--cobalt);
-      line-height: 1;
-    }
-    .weather-desc {
-      font-size: 0.85rem;
-      color: var(--text-soft);
-      margin-top: 2px;
-    }
-    .weather-meta {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-top: 10px;
-    }
-    .weather-meta-item {
-      font-size: 0.72rem;
-      color: var(--text-soft);
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .weather-location {
-      font-size: 1rem;
-      font-weight: 700;
-      color: var(--cobalt);
-      margin-bottom: 10px;
-    }
+/* AI Reply card */
+.reply-card {
+  display: none;
+  margin: 12px 20px 0;
+  background: rgba(255,255,255,0.08);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 20px;
+  padding: 16px;
+  animation: slideUp 0.3s ease-out;
+}
+.reply-card.show { display: block; }
+@keyframes slideUp {
+  from { transform: translateY(20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.reply-card-label { font-size: 11px; color: var(--accent); font-weight: 600; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+.reply-card-text { color: white; font-size: 15px; line-height: 1.5; }
 
-    /* ── Hourly strip ────────────────────────────────────────────────────── */
-    .hourly-strip {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
-    }
-    .hourly-strip::-webkit-scrollbar { display: none; }
-    .hourly-item {
-      flex-shrink: 0;
-      text-align: center;
-      background: var(--ice);
-      border-radius: var(--radius-sm);
-      padding: 8px 10px;
-      min-width: 54px;
-    }
-    .hourly-time { font-size: 0.65rem; color: var(--text-soft); font-weight: 700; }
-    .hourly-emoji { font-size: 1.2rem; margin: 4px 0; }
-    .hourly-temp { font-size: 0.8rem; font-weight: 700; color: var(--cobalt); }
+/* Destination banner */
+.dest-banner {
+  display: none;
+  margin: 0 20px;
+  background: linear-gradient(135deg, #1e40af, #2563eb);
+  border-radius: 16px;
+  padding: 14px 16px;
+  animation: slideDown 0.35s ease-out;
+  overflow: hidden;
+}
+.dest-banner.show { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+@keyframes slideDown {
+  from { transform: translateY(-40px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.dest-banner-text { color: white; font-size: 14px; flex: 1; }
+.dest-banner-text strong { display: block; font-size: 16px; }
+.dest-yes-btn {
+  background: white;
+  color: var(--blue);
+  border: none;
+  border-radius: 20px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
 
-    /* ── 7-day forecast ──────────────────────────────────────────────────── */
-    .daily-list { display: flex; flex-direction: column; gap: 6px; }
-    .daily-item {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 0;
-      border-bottom: 1px solid var(--ice);
-    }
-    .daily-item:last-child { border-bottom: none; }
-    .daily-label { font-size: 0.8rem; font-weight: 700; width: 70px; color: var(--text); }
-    .daily-emoji { font-size: 1.1rem; }
-    .daily-desc { flex: 1; font-size: 0.75rem; color: var(--text-soft); }
-    .daily-temps { font-size: 0.8rem; font-weight: 700; color: var(--cobalt); white-space: nowrap; }
-    .daily-temps span { color: var(--text-soft); font-weight: 400; }
+/* Current trip card */
+.trip-card {
+  display: none;
+  margin: 16px 20px 0;
+  background: rgba(255,255,255,0.08);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 20px;
+  padding: 16px;
+}
+.trip-card.show { display: block; }
+.trip-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+.trip-card-title { color: rgba(255,255,255,0.6); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+.trip-card-dest { color: white; font-size: 20px; font-weight: 700; margin-top: 2px; }
+.trip-card-weather { text-align: right; }
+.trip-card-temp { font-size: 28px; font-weight: 700; color: white; }
+.trip-card-actions { display: flex; gap: 10px; }
+.trip-action-btn {
+  flex: 1;
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.2);
+  color: white;
+  border-radius: 12px;
+  padding: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
 
-    /* ── Packing list ────────────────────────────────────────────────────── */
-    .pack-category { margin-bottom: 12px; }
-    .pack-category-name {
-      font-size: 0.72rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--sky);
-      margin-bottom: 6px;
-    }
-    .pack-items { display: flex; flex-direction: column; gap: 4px; }
-    .pack-item {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 10px;
-      background: var(--mist);
-      border-radius: var(--radius-sm);
-      font-size: 0.85rem;
-      cursor: pointer;
-      -webkit-tap-highlight-color: transparent;
-      transition: background 0.15s;
-    }
-    .pack-item.checked {
-      background: #E8F5E9;
-      text-decoration: line-through;
-      color: var(--text-soft);
-    }
-    .pack-check {
-      width: 20px; height: 20px;
-      border-radius: 50%;
-      border: 2px solid var(--light-blue);
-      display: flex; align-items: center; justify-content: center;
-      flex-shrink: 0;
-      font-size: 0.7rem;
-      transition: all 0.15s;
-    }
-    .pack-item.checked .pack-check {
-      background: #4CAF50;
-      border-color: #4CAF50;
-      color: white;
-    }
-    .pack-empty {
-      text-align: center;
-      color: var(--text-soft);
-      font-size: 0.85rem;
-      padding: 24px 0;
-      font-style: italic;
-    }
+/* ════════════════════════
+   TAB 2 — WEATHER
+════════════════════════ */
+#screen-weather {
+  background: linear-gradient(180deg, #4a6fa5 0%, #7b8fa8 40%, #c4956a 100%);
+  padding-bottom: 100px;
+}
+.weather-no-dest {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: 24px;
+  padding: 40px 24px;
+  text-align: center;
+}
+.weather-no-dest h2 { color: white; font-size: 22px; font-weight: 700; }
+.weather-no-dest p { color: rgba(255,255,255,0.7); font-size: 15px; }
+.weather-content { display: none; }
+.weather-content.show { display: block; }
 
-    /* ── Document scan ───────────────────────────────────────────────────── */
-    .scan-zone {
-      border: 2px dashed var(--light-blue);
-      border-radius: var(--radius);
-      padding: 32px 16px;
-      text-align: center;
-      cursor: pointer;
-      transition: border-color 0.2s, background 0.2s;
-    }
-    .scan-zone:hover, .scan-zone.drag-over {
-      border-color: var(--sky);
-      background: var(--ice);
-    }
-    .scan-icon { font-size: 2.5rem; margin-bottom: 8px; }
-    .scan-label { font-size: 0.85rem; color: var(--text-soft); }
-    .scan-label strong { color: var(--cobalt); }
-    #scan-file { display: none; }
-    .scan-result {
-      background: var(--ice);
-      border-radius: var(--radius-sm);
-      padding: 12px;
-      font-size: 0.82rem;
-      line-height: 1.6;
-    }
-    .scan-field { display: flex; gap: 8px; margin-bottom: 4px; }
-    .scan-field-label { font-weight: 700; color: var(--cobalt); min-width: 90px; }
+.weather-top {
+  padding: 56px 24px 8px;
+  text-align: center;
+}
+.weather-city {
+  color: white;
+  font-size: 28px;
+  font-weight: 700;
+  opacity: 0.9;
+}
+.weather-temp-main {
+  font-size: 80px;
+  font-weight: 300;
+  color: white;
+  line-height: 1;
+  margin: 8px 0 4px;
+}
+.weather-condition { color: rgba(255,255,255,0.85); font-size: 18px; font-weight: 500; }
+.weather-feels { color: rgba(255,255,255,0.65); font-size: 14px; margin-top: 4px; }
 
-    /* ── Group ───────────────────────────────────────────────────────────── */
-    .group-code-display {
-      text-align: center;
-      padding: 16px;
-    }
-    .group-code {
-      font-size: 2.5rem;
-      font-weight: 800;
-      color: var(--cobalt);
-      letter-spacing: 0.15em;
-      font-family: 'Montserrat', sans-serif;
-    }
-    .group-code-hint { font-size: 0.75rem; color: var(--text-soft); margin-top: 4px; }
-    .group-members {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .group-member {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 12px;
-      background: var(--mist);
-      border-radius: var(--radius-sm);
-      font-size: 0.85rem;
-    }
-    .member-dot {
-      width: 10px; height: 10px;
-      border-radius: 50%;
-      background: #4CAF50;
-      flex-shrink: 0;
-    }
-    .btn-primary {
-      width: 100%;
-      padding: 14px;
-      background: var(--cobalt);
-      color: white;
-      border: none;
-      border-radius: var(--radius-sm);
-      font-family: 'Montserrat', sans-serif;
-      font-size: 0.9rem;
-      font-weight: 700;
-      cursor: pointer;
-      -webkit-tap-highlight-color: transparent;
-      transition: opacity 0.15s;
-    }
-    .btn-primary:active { opacity: 0.85; }
-    .btn-secondary {
-      width: 100%;
-      padding: 12px;
-      background: transparent;
-      color: var(--cobalt);
-      border: 1.5px solid var(--cobalt);
-      border-radius: var(--radius-sm);
-      font-family: 'Montserrat', sans-serif;
-      font-size: 0.9rem;
-      font-weight: 700;
-      cursor: pointer;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .join-row { display: flex; gap: 8px; }
-    .join-input {
-      flex: 1;
-      padding: 12px 14px;
-      border: 1.5px solid var(--light-blue);
-      border-radius: var(--radius-sm);
-      font-family: 'Montserrat', sans-serif;
-      font-size: 1rem;
-      font-weight: 800;
-      letter-spacing: 0.15em;
-      text-transform: uppercase;
-      color: var(--cobalt);
-      background: var(--mist);
-      outline: none;
-    }
+/* Sunrise arc */
+.sunrise-wrap {
+  margin: 20px 20px 0;
+  background: rgba(255,255,255,0.12);
+  backdrop-filter: blur(8px);
+  border-radius: 20px;
+  padding: 16px;
+}
+.sunrise-wrap svg { width: 100%; height: auto; }
+.sunrise-label { text-align: center; color: rgba(255,255,255,0.75); font-size: 12px; margin-top: 4px; }
 
-    /* ── Profile ─────────────────────────────────────────────────────────── */
-    .profile-row {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      padding: 10px 0;
-      border-bottom: 1px solid var(--ice);
-    }
-    .profile-row:last-child { border-bottom: none; }
-    .profile-label { font-size: 0.75rem; font-weight: 700; color: var(--text-soft); flex: 1; }
-    .profile-value { font-size: 0.85rem; font-weight: 600; color: var(--cobalt); }
-    .lang-select {
-      border: 1.5px solid var(--light-blue);
-      border-radius: var(--radius-sm);
-      padding: 8px 12px;
-      font-family: 'Montserrat', sans-serif;
-      font-size: 0.85rem;
-      color: var(--text);
-      background: var(--mist);
-      outline: none;
-      appearance: none;
-    }
+/* Hourly */
+.hourly-wrap {
+  margin: 16px 20px 0;
+  background: rgba(255,255,255,0.12);
+  backdrop-filter: blur(8px);
+  border-radius: 20px;
+  padding: 16px;
+}
+.section-label { color: rgba(255,255,255,0.65); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
+.hourly-scroll { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.hourly-scroll::-webkit-scrollbar { display: none; }
+.hourly-item { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 44px; }
+.hourly-time { color: rgba(255,255,255,0.7); font-size: 12px; }
+.hourly-emoji { font-size: 20px; }
+.hourly-temp { color: white; font-size: 14px; font-weight: 600; }
 
-    /* ── Destination banner ──────────────────────────────────────────────── */
-    .dest-banner {
-      display: none;
-      background: var(--cobalt);
-      color: white;
-      padding: 10px 16px;
-      flex-shrink: 0;
-      align-items: center;
-      gap: 10px;
-      animation: slideDown 0.3s ease;
-    }
-    .dest-banner.visible { display: flex; }
-    @keyframes slideDown {
-      from { transform: translateY(-100%); opacity: 0; }
-      to   { transform: translateY(0);     opacity: 1; }
-    }
-    .dest-banner-text { flex: 1; font-size: 0.82rem; font-weight: 600; }
-    .dest-banner-name { font-family: 'Playfair Display', serif; font-size: 1rem; font-style: italic; }
-    .dest-banner-btn {
-      background: white;
-      color: var(--cobalt);
-      border: none;
-      border-radius: 20px;
-      padding: 6px 14px;
-      font-family: 'Montserrat', sans-serif;
-      font-size: 0.75rem;
-      font-weight: 800;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .dest-banner-dismiss {
-      background: transparent;
-      border: none;
-      color: rgba(255,255,255,0.6);
-      font-size: 1.1rem;
-      cursor: pointer;
-      padding: 0 4px;
-    }
+/* Weekly */
+.weekly-wrap {
+  margin: 16px 20px 0;
+  background: rgba(255,255,255,0.12);
+  backdrop-filter: blur(8px);
+  border-radius: 20px;
+  padding: 16px;
+}
+.weekly-bars { display: flex; justify-content: space-between; align-items: flex-end; gap: 4px; }
+.weekly-day { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; }
+.weekly-day-max { color: white; font-size: 12px; font-weight: 600; }
+.weekly-bar {
+  width: 100%;
+  max-width: 28px;
+  border-radius: 8px;
+  background: rgba(255,255,255,0.3);
+  min-height: 20px;
+}
+.weekly-bar.today { background: var(--navy); }
+.weekly-day-name { color: rgba(255,255,255,0.7); font-size: 11px; }
 
-    /* ── Current destination chip (inside tabs) ──────────────────────────── */
-    .dest-chip {
-      display: none;
-      align-items: center;
-      gap: 8px;
-      background: var(--cobalt);
-      color: white;
-      border-radius: 20px;
-      padding: 6px 14px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      margin-bottom: 4px;
-      width: fit-content;
-    }
-    .dest-chip.visible { display: flex; }
-    .dest-chip-clear {
-      background: none;
-      border: none;
-      color: rgba(255,255,255,0.7);
-      cursor: pointer;
-      font-size: 0.9rem;
-      padding: 0;
-      line-height: 1;
-    }
+/* ════════════════════════
+   TAB 3 — PACK
+════════════════════════ */
+#screen-pack {
+  background: #4a6fa5;
+  background-image: var(--topo-bg);
+  background-size: 400px 400px;
+}
+.pack-header {
+  padding: 56px 20px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.pack-header h1 { color: white; font-size: 24px; font-weight: 800; line-height: 1.2; max-width: 200px; }
+.temp-toggle {
+  background: rgba(255,255,255,0.15);
+  border: 1px solid rgba(255,255,255,0.3);
+  color: white;
+  border-radius: 20px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.jump-btn {
+  display: block;
+  margin: 0 20px 20px;
+  background: white;
+  color: var(--navy);
+  border: none;
+  border-radius: 24px;
+  padding: 12px 24px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+}
+.forecast-card {
+  margin: 0 20px 16px;
+  background: rgba(255,255,255,0.15);
+  backdrop-filter: blur(8px);
+  border-radius: 20px;
+  padding: 16px;
+  overflow: hidden;
+}
+.forecast-card h3 { color: white; font-size: 15px; font-weight: 700; margin-bottom: 12px; }
+.forecast-row {
+  display: flex;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  gap: 12px;
+  color: white;
+  font-size: 14px;
+}
+.forecast-row:last-child { border-bottom: none; }
+.forecast-day { width: 80px; font-weight: 600; }
+.forecast-icon { font-size: 20px; }
+.forecast-temps { flex: 1; }
+.forecast-rain { color: rgba(255,255,255,0.65); font-size: 12px; }
 
-    /* ── Status bar ──────────────────────────────────────────────────────── */
-    .status-bar {
-      background: var(--white);
-      padding: 6px 16px;
-      font-size: 0.7rem;
-      color: var(--text-soft);
-      text-align: center;
-      border-top: 1px solid var(--light-blue);
-      flex-shrink: 0;
-    }
-    .status-dot {
-      display: inline-block;
-      width: 6px; height: 6px;
-      border-radius: 50%;
-      background: #ccc;
-      margin-right: 6px;
-      vertical-align: middle;
-    }
-    .status-dot.connected { background: #4CAF50; }
+/* Packing list */
+.packing-list { margin: 0 20px; display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; }
+.pack-category {
+  background: rgba(255,255,255,0.15);
+  backdrop-filter: blur(8px);
+  border-radius: 20px;
+  padding: 16px;
+  overflow: hidden;
+}
+.pack-cat-title { color: white; font-size: 15px; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+.pack-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  cursor: pointer;
+}
+.pack-item:last-child { border-bottom: none; }
+.pack-checkbox {
+  width: 20px; height: 20px;
+  border-radius: 6px;
+  border: 2px solid rgba(255,255,255,0.4);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+.pack-checkbox.checked { background: var(--accent); border-color: var(--accent); }
+.pack-checkbox.checked::after { content: '✓'; color: white; font-size: 12px; font-weight: 700; }
+.pack-item-name { color: white; font-size: 14px; }
+.pack-item-name.checked { text-decoration: line-through; opacity: 0.5; }
+.pack-summary-chip {
+  display: inline-flex;
+  margin: 0 20px 16px;
+  background: white;
+  color: var(--navy);
+  border-radius: 20px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 700;
+}
 
-    /* ── Spinner ─────────────────────────────────────────────────────────── */
-    .spinner {
-      display: inline-block;
-      width: 16px; height: 16px;
-      border: 2px solid var(--light-blue);
-      border-top-color: var(--sky);
-      border-radius: 50%;
-      animation: spin 0.7s linear infinite;
-      vertical-align: middle;
-      margin-right: 6px;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-  </style>
+/* ════════════════════════
+   TAB 4 — GROUP
+════════════════════════ */
+#screen-group {
+  background: #f0f4f8;
+}
+.group-header {
+  background: var(--navy);
+  padding: 56px 20px 20px;
+}
+.group-header h1 { color: white; font-size: 24px; font-weight: 800; }
+.group-header p { color: rgba(255,255,255,0.65); font-size: 14px; margin-top: 4px; }
+
+.group-actions {
+  display: flex;
+  gap: 12px;
+  padding: 20px;
+}
+.group-btn {
+  flex: 1;
+  border-radius: 16px;
+  padding: 14px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.group-btn-primary { background: var(--navy); color: white; }
+.group-btn-secondary { background: white; color: var(--navy); border: 2px solid #e2e8f0; }
+.group-btn .btn-icon { font-size: 24px; }
+
+.group-join-wrap {
+  padding: 0 20px 20px;
+  display: flex;
+  gap: 10px;
+}
+.group-code-input {
+  flex: 1;
+  border: 2px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  outline: none;
+  font-family: inherit;
+}
+.group-join-btn {
+  background: var(--navy);
+  color: white;
+  border: none;
+  border-radius: 12px;
+  padding: 12px 20px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.group-status-card {
+  margin: 0 20px 16px;
+  background: white;
+  border-radius: 20px;
+  padding: 16px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+}
+.group-status-card h3 { font-size: 15px; font-weight: 700; color: var(--navy); margin-bottom: 4px; }
+.sharing-status { font-size: 13px; color: #64748b; margin-bottom: 12px; }
+.sharing-status .live-dot { display: inline-block; width: 8px; height: 8px; background: #22c55e; border-radius: 50%; margin-right: 6px; animation: blink 1.4s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+.member-list { display: flex; flex-direction: column; gap: 10px; }
+.member-row { display: flex; align-items: center; gap: 12px; }
+.member-avatar { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 14px; font-weight: 700; flex-shrink: 0; }
+.member-name { flex: 1; font-size: 14px; font-weight: 600; color: var(--navy); }
+.member-badge { font-size: 11px; padding: 3px 10px; border-radius: 10px; font-weight: 600; }
+.badge-live { background: #dcfce7; color: #16a34a; }
+.badge-seen { background: #fef9c3; color: #ca8a04; }
+.badge-off { background: #f1f5f9; color: #94a3b8; }
+
+.stop-btn {
+  width: 100%;
+  margin-top: 12px;
+  background: #fee2e2;
+  color: #ef4444;
+  border: none;
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.map-placeholder {
+  margin: 0 20px 20px;
+  background: #cbd5e1;
+  border-radius: 20px;
+  height: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+.map-placeholder::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 20px, rgba(255,255,255,0.3) 20px, rgba(255,255,255,0.3) 21px),
+              repeating-linear-gradient(90deg, transparent, transparent 20px, rgba(255,255,255,0.3) 20px, rgba(255,255,255,0.3) 21px);
+}
+.map-dot { width: 12px; height: 12px; border-radius: 50%; border: 3px solid white; position: absolute; }
+
+/* ════════════════════════
+   TAB 5 — EXPLORE
+════════════════════════ */
+#screen-explore {
+  background: white;
+}
+.explore-header {
+  padding: 56px 20px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.explore-header-left .logo-text { color: var(--navy); }
+.explore-header-left .explore-sub { color: #64748b; font-size: 13px; margin-top: 2px; }
+.explore-hamburger span { background: var(--navy); }
+
+.explore-heading {
+  padding: 8px 20px 16px;
+}
+.explore-heading h2 { font-size: 26px; font-weight: 800; color: var(--navy); }
+
+/* Category pills */
+.category-scroll {
+  display: flex;
+  gap: 10px;
+  padding: 0 20px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.category-scroll::-webkit-scrollbar { display: none; }
+.cat-pill {
+  flex-shrink: 0;
+  padding: 8px 18px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 2px solid #e2e8f0;
+  color: #64748b;
+  background: white;
+  transition: all 0.15s;
+}
+.cat-pill.active { background: var(--navy); color: white; border-color: var(--navy); }
+
+/* Destination carousel */
+.dest-carousel-wrap {
+  position: relative;
+  height: calc(60vh);
+  min-height: 340px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.dest-carousel {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 0 calc(50% - 150px);
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+.dest-carousel::-webkit-scrollbar { display: none; }
+.dest-card {
+  flex-shrink: 0;
+  width: 280px;
+  height: 90%;
+  border-radius: 24px;
+  overflow: hidden;
+  position: relative;
+  scroll-snap-align: center;
+  cursor: pointer;
+  transition: transform 0.3s, box-shadow 0.3s;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+  transform: scale(0.9);
+}
+.dest-card.center-card { transform: scale(1.0); box-shadow: 0 16px 48px rgba(0,0,0,0.25); }
+.dest-card img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.dest-card-overlay {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  background: linear-gradient(to top, rgba(0,0,0,0.75) 0%, transparent 60%);
+  padding: 20px 16px 16px;
+}
+.dest-card-name { color: white; font-size: 20px; font-weight: 800; }
+.dest-card-loc { color: rgba(255,255,255,0.8); font-size: 13px; margin-top: 2px; }
+.dest-card-stars { color: #fbbf24; font-size: 13px; margin-top: 4px; }
+
+/* Destination detail overlay */
+.dest-detail {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 500;
+  background: #000;
+}
+.dest-detail.show { display: flex; flex-direction: column; }
+.dest-detail-bg {
+  position: absolute;
+  inset: 0;
+}
+.dest-detail-bg img { width: 100%; height: 100%; object-fit: cover; }
+.dest-detail-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.2) 60%, transparent 100%);
+}
+.dest-detail-back {
+  position: absolute;
+  top: 52px; left: 20px;
+  width: 40px; height: 40px;
+  background: rgba(0,0,0,0.4);
+  backdrop-filter: blur(8px);
+  border: none;
+  border-radius: 50%;
+  color: white;
+  font-size: 20px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 10;
+}
+.dest-detail-info {
+  position: absolute;
+  bottom: 100px; left: 20px; right: 20px;
+  background: rgba(255,255,255,0.12);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 24px;
+  padding: 20px;
+}
+.dest-detail-name { color: white; font-size: 28px; font-weight: 800; }
+.dest-detail-loc { color: rgba(255,255,255,0.75); font-size: 14px; margin-top: 2px; }
+.dest-detail-desc { color: rgba(255,255,255,0.85); font-size: 14px; line-height: 1.6; margin-top: 10px; }
+.dest-detail-get {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  background: white;
+  color: var(--navy);
+  border: none;
+  border-radius: 16px;
+  padding: 14px;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* Search mode */
+.explore-search-wrap {
+  display: none;
+  padding: 0 20px 16px;
+  gap: 10px;
+}
+.explore-search-wrap.show { display: flex; }
+.explore-search-input {
+  flex: 1;
+  border: 2px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 15px;
+  outline: none;
+  font-family: inherit;
+}
+.explore-search-btn {
+  background: var(--navy);
+  color: white;
+  border: none;
+  border-radius: 12px;
+  padding: 12px 16px;
+  cursor: pointer;
+  font-size: 18px;
+}
+
+/* Utility */
+.hidden { display: none !important; }
+</style>
 </head>
 <body>
+<div id="app">
 
-<!-- Header -->
-<div class="header">
-  <div class="header-logo">Way<span>ther</span></div>
-  <div class="lang-chip" id="lang-chip" onclick="document.getElementById('page-profile').scrollIntoView()">🌐 EN</div>
-</div>
-
-<!-- Tab bar -->
-<div class="tab-bar">
-  <div class="tab active" data-tab="weather">
-    <span class="tab-icon">🌤️</span>Weather
-  </div>
-  <div class="tab" data-tab="pack">
-    <span class="tab-icon">🎒</span>Smart Pack
-  </div>
-  <div class="tab" data-tab="group">
-    <span class="tab-icon">📍</span>Group
-  </div>
-  <div class="tab" data-tab="profile">
-    <span class="tab-icon">👤</span>Profile
-  </div>
-</div>
-
-<!-- Destination confirmation banner -->
-<div class="dest-banner" id="dest-banner">
-  <div class="dest-banner-text">
-    Planning a trip to <span class="dest-banner-name" id="dest-banner-name"></span>?
-  </div>
-  <button class="dest-banner-btn" id="dest-banner-confirm">✓ Yes, go!</button>
-  <button class="dest-banner-dismiss" id="dest-banner-dismiss">✕</button>
-</div>
-
-<!-- Pages -->
-<div class="pages">
-
-  <!-- ── Weather tab ─────────────────────────────────────────────────────── -->
-  <div class="page active" id="page-weather">
-
-    <div class="card">
-      <div class="card-title">Ask by voice or search</div>
-      <div class="voice-wrap">
-        <div class="mic-ring" id="mic-ring">
-          <div class="mic-ring-pulse"></div>
-          <button class="mic-btn" id="mic-btn">🎤</button>
-        </div>
-        <div class="waveform" id="waveform">
-          <div class="waveform-bar"></div><div class="waveform-bar"></div>
-          <div class="waveform-bar"></div><div class="waveform-bar"></div>
-          <div class="waveform-bar"></div><div class="waveform-bar"></div>
-          <div class="waveform-bar"></div>
-        </div>
-        <div class="voice-hint" id="voice-hint">Tap to speak — any Indian language</div>
-        <div class="voice-transcript" id="voice-transcript"></div>
+  <!-- ══ TAB 1: HOME ══ -->
+  <div id="screen-home" class="screen active">
+    <div class="home-header">
+      <div class="logo">
+        <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="16" cy="13" r="5" fill="#60a5fa"/>
+          <path d="M8 18 Q10 12 16 10 Q22 12 24 18" fill="#93c5fd" opacity="0.6"/>
+          <path d="M6 20 Q8 15 14 14 Q12 20 12 24 L16 20 L20 24 Q20 20 18 14 Q24 15 26 20 H6Z" fill="rgba(255,255,255,0.3)"/>
+          <circle cx="16" cy="20" r="2.5" fill="#2563eb"/>
+          <path d="M16 22.5 L16 27" stroke="#2563eb" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="16" cy="28" r="1.5" fill="#2563eb" opacity="0.4"/>
+        </svg>
+        <span class="logo-text">wayther</span>
       </div>
-      <div class="reply-bubble empty" id="reply-text">Ask me about weather for any destination…</div>
+      <button class="hamburger" onclick="toggleMenu()">
+        <span></span><span></span><span></span>
+      </button>
     </div>
 
-    <div class="card">
-      <div class="card-title">Search destination</div>
-      <div class="dest-chip" id="weather-dest-chip">
-        📍 <span id="weather-dest-chip-name"></span>
-        <button class="dest-chip-clear" onclick="clearDestination()">✕</button>
-      </div>
-      <div class="search-row">
-        <input class="search-input" id="dest-input" placeholder="e.g. Manali, Goa, Jaipur…" />
-        <button class="search-btn" id="dest-search-btn">Go</button>
-      </div>
+    <div class="home-hero">
+      <h1>Ready to roam?</h1>
+      <p>Your AI travel companion</p>
     </div>
 
-    <div class="card" id="weather-card" style="display:none">
-      <div class="weather-location" id="weather-location"></div>
-      <div class="weather-current">
-        <div class="weather-emoji" id="weather-emoji">☀️</div>
+    <div class="lang-select-wrap">
+      <select class="lang-select" id="langSelect">
+        <option value="en-IN">English (IN)</option>
+        <option value="hi-IN">हिन्दी</option>
+        <option value="ta-IN">தமிழ்</option>
+        <option value="te-IN">తెలుగు</option>
+        <option value="kn-IN">ಕನ್ನಡ</option>
+        <option value="ml-IN">മലയാളം</option>
+        <option value="bn-IN">বাংলা</option>
+        <option value="mr-IN">मराठी</option>
+      </select>
+    </div>
+
+    <div class="mic-area">
+      <div class="mic-wrap">
+        <div class="mic-ring" id="micRing"></div>
+        <button class="mic-btn" id="micBtn" onclick="toggleMic()">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 1a4 4 0 0 1 4 4v7a4 4 0 0 1-8 0V5a4 4 0 0 1 4-4z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"/>
+            <line x1="12" y1="19" x2="12" y2="23" stroke="white" stroke-width="2" stroke-linecap="round"/>
+            <line x1="8" y1="23" x2="16" y2="23" stroke="white" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="waveform" id="waveform">
+        <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+        <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+        <div class="bar"></div>
+      </div>
+
+      <div class="status-text" id="statusText">Tap the mic to speak</div>
+    </div>
+
+    <div class="transcript-bubble" id="transcriptBubble"></div>
+
+    <div class="reply-card" id="replyCard">
+      <div class="reply-card-label">Wayther says</div>
+      <div class="reply-card-text" id="replyText"></div>
+    </div>
+
+    <div class="dest-banner" id="destBanner">
+      <div class="dest-banner-text">
+        Planning a trip to<br>
+        <strong id="destBannerName">—</strong>
+      </div>
+      <button class="dest-yes-btn" onclick="confirmDestination()">✓ Yes!</button>
+    </div>
+
+    <div class="trip-card" id="tripCard">
+      <div class="trip-card-header">
         <div>
-          <div class="weather-temp" id="weather-temp">--°</div>
-          <div class="weather-desc" id="weather-desc"></div>
+          <div class="trip-card-title">Current Trip</div>
+          <div class="trip-card-dest" id="tripDest">—</div>
+        </div>
+        <div class="trip-card-weather">
+          <div class="trip-card-temp" id="tripTemp">—</div>
         </div>
       </div>
-      <div class="weather-meta" id="weather-meta"></div>
+      <div class="trip-card-actions">
+        <button class="trip-action-btn" onclick="switchTab('weather')">☀️ Weather</button>
+        <button class="trip-action-btn" onclick="switchTab('pack')">🧳 Pack</button>
+      </div>
     </div>
-
-    <div class="card" id="hourly-card" style="display:none">
-      <div class="card-title">Next 24 hours</div>
-      <div class="hourly-strip" id="hourly-strip"></div>
-    </div>
-
-    <div class="card" id="daily-card" style="display:none">
-      <div class="card-title">7-day forecast</div>
-      <div class="daily-list" id="daily-list"></div>
-    </div>
-
   </div>
 
-  <!-- ── Smart Pack tab ──────────────────────────────────────────────────── -->
-  <div class="page" id="page-pack">
-
-    <div class="dest-chip" id="pack-dest-chip" style="margin-bottom:0">
-      📍 <span id="pack-dest-chip-name"></span>
-      <button class="dest-chip-clear" onclick="clearDestination()">✕</button>
+  <!-- ══ TAB 2: WEATHER ══ -->
+  <div id="screen-weather" class="screen">
+    <div class="weather-no-dest" id="weatherNoDest">
+      <div style="font-size:48px">🌤️</div>
+      <h2>No destination set</h2>
+      <p>Ask me about a destination to see live weather</p>
+      <button class="mic-btn" style="width:60px;height:60px" onclick="switchTab('home');setTimeout(toggleMic,300)">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 1a4 4 0 0 1 4 4v7a4 4 0 0 1-8 0V5a4 4 0 0 1 4-4z" fill="white"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"/>
+          <line x1="12" y1="19" x2="12" y2="23" stroke="white" stroke-width="2" stroke-linecap="round"/>
+          <line x1="8" y1="23" x2="16" y2="23" stroke="white" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </button>
     </div>
 
-    <div class="card">
-      <div class="card-title">Voice packing request</div>
-      <div class="voice-wrap">
-        <button class="mic-btn" id="mic-btn-pack">🎤</button>
-        <div class="voice-hint">e.g. "What to pack for Shimla this weekend?"</div>
-        <div class="voice-transcript" id="pack-transcript"></div>
+    <div class="weather-content" id="weatherContent">
+      <div class="weather-top">
+        <div class="weather-city" id="wCity">—</div>
+        <div class="weather-temp-main" id="wTemp">—°</div>
+        <div class="weather-condition" id="wCondition">—</div>
+        <div class="weather-feels" id="wFeels">—</div>
       </div>
-      <div class="reply-bubble empty" id="pack-reply">Ask me what to pack for your trip…</div>
+
+      <div class="sunrise-wrap">
+        <div class="section-label">Sunrise & Sunset</div>
+        <svg id="sunriseArc" viewBox="0 0 300 120" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="sunrise-label" id="sunriseLabel">—</div>
+      </div>
+
+      <div class="hourly-wrap">
+        <div class="section-label">Today</div>
+        <div class="hourly-scroll" id="hourlyScroll"></div>
+      </div>
+
+      <div class="weekly-wrap">
+        <div class="section-label">This Week</div>
+        <div class="weekly-bars" id="weeklyBars"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ TAB 3: PACK ══ -->
+  <div id="screen-pack" class="screen">
+    <div class="pack-header">
+      <h1>Know the weather. Pack smarter.</h1>
+      <button class="temp-toggle" id="tempToggle" onclick="toggleTempUnit()">°C</button>
+    </div>
+    <button class="jump-btn" onclick="document.querySelector('.packing-list').scrollIntoView({behavior:'smooth'})">
+      ↓ Jump to packing list
+    </button>
+
+    <div class="forecast-card" id="forecastCard">
+      <h3>7-Day Forecast</h3>
+      <div id="forecastRows"></div>
     </div>
 
-    <div class="card">
-      <div class="card-title">Scan your booking</div>
-      <div class="scan-zone" id="scan-zone">
-        <div class="scan-icon">📄</div>
-        <div class="scan-label">
-          <strong>Tap to upload</strong> a boarding pass,<br/>train ticket, or hotel booking
+    <div class="pack-summary-chip" id="packSummaryChip" style="display:none">0 of 0 packed</div>
+
+    <div class="packing-list" id="packingList"></div>
+  </div>
+
+  <!-- ══ TAB 4: GROUP ══ -->
+  <div id="screen-group" class="screen">
+    <div class="group-header">
+      <h1>Live Location</h1>
+      <p>Share your location with travel buddies</p>
+    </div>
+
+    <div class="group-actions">
+      <button class="group-btn group-btn-primary" onclick="createGroup()">
+        <span class="btn-icon">👥</span>
+        Create Group
+      </button>
+      <button class="group-btn group-btn-secondary" onclick="showJoinInput()">
+        <span class="btn-icon">🔗</span>
+        Join Group
+      </button>
+    </div>
+
+    <div class="group-join-wrap" id="joinWrap" style="display:none">
+      <input type="text" class="group-code-input" id="groupCodeInput" placeholder="ABC123" maxlength="6">
+      <button class="group-join-btn" onclick="joinGroup()">Join</button>
+    </div>
+
+    <div class="group-status-card" id="groupStatusCard" style="display:none">
+      <h3 id="groupName">Group: WAYXYZ</h3>
+      <div class="sharing-status"><span class="live-dot"></span>You're sharing live · <span id="shareTime">2</span> min</div>
+      <div class="member-list" id="memberList"></div>
+      <button class="stop-btn" onclick="stopSharing()">Stop Sharing</button>
+    </div>
+
+    <div class="map-placeholder" id="mapPlaceholder">
+      <div class="map-dot" id="dot1" style="background:#2563eb;top:40%;left:35%"></div>
+      <div class="map-dot" id="dot2" style="background:#ef4444;top:55%;left:60%"></div>
+      <div class="map-dot" id="dot3" style="background:#22c55e;top:30%;left:65%"></div>
+      <span style="color:#94a3b8;font-size:13px;position:relative;z-index:1">Map view</span>
+    </div>
+  </div>
+
+  <!-- ══ TAB 5: EXPLORE ══ -->
+  <div id="screen-explore" class="screen">
+    <div class="explore-header">
+      <div class="explore-header-left">
+        <div class="logo">
+          <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="16" cy="13" r="5" fill="#2563eb"/>
+            <path d="M8 18 Q10 12 16 10 Q22 12 24 18" fill="#93c5fd" opacity="0.6"/>
+            <circle cx="16" cy="20" r="2.5" fill="#1B2744"/>
+          </svg>
+          <span class="logo-text" style="color:var(--navy)">wayther</span>
         </div>
+        <div class="explore-sub">Hi, Explorer!</div>
       </div>
-      <input type="file" id="scan-file" accept="image/*,.pdf" />
-      <div id="scan-result" style="margin-top:10px;display:none" class="scan-result"></div>
+      <button class="hamburger explore-hamburger" onclick="toggleMenu()">
+        <span></span><span></span><span></span>
+      </button>
     </div>
 
-    <div id="packing-list-wrap" style="display:none">
-      <div class="card">
-        <div class="card-title">Your packing list</div>
-        <div id="packing-list"></div>
-        <div style="margin-top:12px;display:flex;gap:8px">
-          <button class="btn-secondary" id="clear-pack-btn" style="font-size:0.78rem;padding:10px">Clear all</button>
-          <button class="btn-primary" id="check-all-btn" style="font-size:0.78rem;padding:10px">Check all</button>
-        </div>
+    <div class="explore-heading">
+      <h2>Choose a Destination</h2>
+    </div>
+
+    <div class="category-scroll" id="categoryScroll">
+      <button class="cat-pill active" onclick="selectCategory(this,'All')">All</button>
+      <button class="cat-pill" onclick="selectCategory(this,'Beach')">🏖️ Beach</button>
+      <button class="cat-pill" onclick="selectCategory(this,'Mountain')">⛰️ Mountain</button>
+      <button class="cat-pill" onclick="selectCategory(this,'Waterfalls')">💧 Waterfalls</button>
+      <button class="cat-pill" onclick="selectCategory(this,'Hills')">🌄 Hills</button>
+      <button class="cat-pill" onclick="selectCategory(this,'Lake')">🏞️ Lake</button>
+      <button class="cat-pill" onclick="toggleSearch()">🔍 Search</button>
+    </div>
+
+    <div class="explore-search-wrap" id="exploreSearchWrap">
+      <input type="text" class="explore-search-input" id="exploreSearch" placeholder="Search destinations...">
+      <button class="explore-search-btn" onclick="filterDestinations()">🔍</button>
+    </div>
+
+    <div class="dest-carousel-wrap">
+      <div class="dest-carousel" id="destCarousel"></div>
+    </div>
+
+    <!-- Destination detail overlay -->
+    <div class="dest-detail" id="destDetail">
+      <div class="dest-detail-bg">
+        <img id="destDetailImg" src="" alt="">
       </div>
-    </div>
-
-  </div>
-
-  <!-- ── Group tab ───────────────────────────────────────────────────────── -->
-  <div class="page" id="page-group">
-
-    <div class="card" id="group-create-card">
-      <div class="card-title">Start a group trip</div>
-      <p style="font-size:0.85rem;color:var(--text-soft);margin-bottom:12px">Create a group and share the code with your travel companions.</p>
-      <button class="btn-primary" id="create-group-btn">Create Group</button>
-    </div>
-
-    <div class="card" style="display:none" id="group-join-card">
-      <div class="card-title">Join a group</div>
-      <div class="join-row">
-        <input class="join-input" id="group-code-input" placeholder="XXXXXX" maxlength="6" />
-        <button class="btn-primary" id="join-group-btn" style="width:auto;padding:12px 18px">Join</button>
-      </div>
-    </div>
-
-    <div class="card" id="group-active-card" style="display:none">
-      <div class="card-title">Group code</div>
-      <div class="group-code-display">
-        <div class="group-code" id="group-code-display">------</div>
-        <div class="group-code-hint">Share this code with your group</div>
-      </div>
-    </div>
-
-    <div class="card" id="group-members-card" style="display:none">
-      <div class="card-title">Members online</div>
-      <div class="group-members" id="group-members-list">
-        <div style="font-size:0.82rem;color:var(--text-soft);font-style:italic">No members yet</div>
-      </div>
-    </div>
-
-    <div class="card" id="group-join-toggle-card">
-      <div class="card-title">Have a code?</div>
-      <button class="btn-secondary" id="show-join-btn">Join an existing group</button>
-    </div>
-
-  </div>
-
-  <!-- ── Profile tab ─────────────────────────────────────────────────────── -->
-  <div class="page" id="page-profile">
-    <div class="card">
-      <div class="card-title">Preferences</div>
-      <div class="profile-row">
-        <div class="profile-label">Language</div>
-        <select class="lang-select" id="lang-select">
-          <option value="en-IN">English</option>
-          <option value="hi-IN">हिंदी — Hindi</option>
-          <option value="ta-IN">தமிழ் — Tamil</option>
-          <option value="te-IN">తెలుగు — Telugu</option>
-          <option value="kn-IN">ಕನ್ನಡ — Kannada</option>
-          <option value="ml-IN">മലയാളം — Malayalam</option>
-          <option value="bn-IN">বাংলা — Bengali</option>
-          <option value="mr-IN">मराठी — Marathi</option>
-          <option value="gu-IN">ગુજરાતી — Gujarati</option>
-          <option value="pa-IN">ਪੰਜਾਬੀ — Punjabi</option>
-          <option value="od-IN">ଓଡ଼ିଆ — Odia</option>
-        </select>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-title">About Wayther</div>
-      <div style="font-size:0.82rem;color:var(--text-soft);line-height:1.7">
-        AI-native travel companion powered by Sarvam AI.<br/>
-        Weather · Smart Pack · Group Coordination<br/>
-        Speaks 11 Indian languages.
+      <button class="dest-detail-back" onclick="closeDestDetail()">←</button>
+      <div class="dest-detail-info">
+        <div class="dest-detail-name" id="destDetailName"></div>
+        <div class="dest-detail-loc" id="destDetailLoc"></div>
+        <div class="dest-detail-desc" id="destDetailDesc"></div>
+        <button class="dest-detail-get" onclick="getStartedWithDest()">Get started →</button>
       </div>
     </div>
   </div>
 
-</div>
-
-<!-- Status bar -->
-<div class="status-bar">
-  <span class="status-dot" id="status-dot"></span>
-  <span id="status-text">Not connected</span>
+  <!-- BOTTOM NAV -->
+  <nav id="bottom-nav">
+    <button class="nav-btn active" data-tab="home" onclick="switchTab('home')">
+      <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    </button>
+    <button class="nav-btn" data-tab="weather" onclick="switchTab('weather')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+    </button>
+    <button class="nav-btn" data-tab="pack" onclick="switchTab('pack')">
+      <div class="pack-badge" id="packBadge"></div>
+      <svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+    </button>
+    <button class="nav-btn" data-tab="group" onclick="switchTab('group')">
+      <svg viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+    </button>
+    <button class="nav-btn" data-tab="explore" onclick="switchTab('explore')">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    </button>
+  </nav>
 </div>
 
 <script>
-// ═══════════════════════════════════════════════════════════════════════════════
-// State
-// ═══════════════════════════════════════════════════════════════════════════════
-let ws = null;
-let currentDestination = null;  // Global destination shared across all tabs
-let audioCtx = null;
-let currentSrc = null;
-let mediaRecorder = null;
-let audioChunks = [];
-let isRecording = false;
-let recordingStart = 0;
-let activeMicBtn = null;
-let language = "en-IN";
-let groupWs = null;
-let groupId = null;
-let memberCount = 0;
-
-const LANG_LABELS = {
-  "en-IN": "EN", "hi-IN": "HI", "ta-IN": "TA", "te-IN": "TE",
-  "kn-IN": "KN", "ml-IN": "ML", "bn-IN": "BN", "mr-IN": "MR",
-  "gu-IN": "GU", "pa-IN": "PA", "od-IN": "OD"
+// ════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════
+const state = {
+  currentTab: 'home',
+  destination: null,
+  pendingDestination: null,
+  weatherData: null,
+  packingData: null,
+  useCelsius: true,
+  recording: false,
+  ws: null,
+  mediaRecorder: null,
+  audioChunks: [],
+  analyser: null,
+  silenceTimer: null,
+  waveformInterval: null,
+  shareTimer: null,
+  shareSeconds: 0,
+  inGroup: false,
+  selectedCategory: 'All',
+  selectedDest: null,
 };
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// Destination state
-// ═══════════════════════════════════════════════════════════════════════════════
-function setDestination(dest) {
-  currentDestination = dest;
-  // Sync search input
-  document.getElementById("dest-input").value = dest;
-  // Show destination chips in weather + pack tabs
-  ["weather-dest-chip", "pack-dest-chip"].forEach(id => {
-    const chip = document.getElementById(id);
-    if (chip) chip.classList.add("visible");
-  });
-  document.getElementById("weather-dest-chip-name").textContent = dest;
-  document.getElementById("pack-dest-chip-name").textContent = dest;
-  // Hide banner
-  hideBanner();
+// ════════════════════════════════════════════
+//  DESTINATIONS DATA
+// ════════════════════════════════════════════
+const destinations = [
+  {
+    id: 1, name: 'Goa', location: 'West Coast, India', category: 'Beach',
+    stars: 4.8, rating: '4.8',
+    img: 'https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?w=400',
+    desc: 'Sun-drenched beaches, Portuguese heritage, vibrant nightlife, and fresh seafood make Goa an unmissable coastal paradise.'
+  },
+  {
+    id: 2, name: 'Shimla', location: 'Himachal Pradesh, India', category: 'Hills',
+    stars: 4.6, rating: '4.6',
+    img: 'https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?w=400',
+    desc: 'The Queen of Hills — colonial architecture, pine forests, and panoramic Himalayan views await in this charming hill station.'
+  },
+  {
+    id: 3, name: 'Manali', location: 'Himachal Pradesh, India', category: 'Mountain',
+    stars: 4.7, rating: '4.7',
+    img: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400',
+    desc: 'Adventure capital of India — snow peaks, river rafting, and trekking trails surrounded by dense deodar forests.'
+  },
+  {
+    id: 4, name: 'Kerala', location: 'South India', category: 'Lake',
+    stars: 4.9, rating: '4.9',
+    img: 'https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?w=400',
+    desc: 'God\'s Own Country — tranquil backwaters, houseboat stays, spice gardens, and lush green landscapes await you.'
+  },
+  {
+    id: 5, name: 'Taj Mahal', location: 'Agra, Uttar Pradesh', category: 'All',
+    stars: 5.0, rating: '5.0',
+    img: 'https://images.unsplash.com/photo-1564507592333-c60657eea523?w=400',
+    desc: 'One of the Seven Wonders of the World — this iconic ivory-white marble mausoleum is a timeless symbol of eternal love.'
+  },
+  {
+    id: 6, name: 'Jaipur', location: 'Rajasthan, India', category: 'All',
+    stars: 4.7, rating: '4.7',
+    img: 'https://images.unsplash.com/photo-1477587458883-47145ed94245?w=400',
+    desc: 'The Pink City — a regal blend of majestic forts, vibrant bazaars, and Rajputana grandeur under golden desert skies.'
+  },
+];
+
+// ════════════════════════════════════════════
+//  NAVIGATION
+// ════════════════════════════════════════════
+function switchTab(tab) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('screen-' + tab).classList.add('active');
+  document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
+  state.currentTab = tab;
+  if (tab === 'explore') renderCarousel();
 }
 
-function clearDestination() {
-  currentDestination = null;
-  document.getElementById("dest-input").value = "";
-  ["weather-dest-chip", "pack-dest-chip"].forEach(id => {
-    document.getElementById(id)?.classList.remove("visible");
-  });
-}
-
-function showDestinationBanner(dest) {
-  document.getElementById("dest-banner-name").textContent = dest;
-  document.getElementById("dest-banner").classList.add("visible");
-  // Store temporarily
-  document.getElementById("dest-banner").dataset.dest = dest;
-}
-
-function hideBanner() {
-  document.getElementById("dest-banner").classList.remove("visible");
-}
-
-document.getElementById("dest-banner-confirm").addEventListener("click", () => {
-  const dest = document.getElementById("dest-banner").dataset.dest;
-  if (!dest) return;
-  setDestination(dest);
-  if (ws?.readyState === 1) {
-    ws.send(JSON.stringify({ type: "confirm_destination", destination: dest }));
-    setStatus(`Getting everything for ${dest}…`, true);
-  }
-});
-
-document.getElementById("dest-banner-dismiss").addEventListener("click", hideBanner);
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// Tab navigation
-// ═══════════════════════════════════════════════════════════════════════════════
-document.querySelectorAll(".tab").forEach(tab => {
-  tab.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
-    document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
-    tab.classList.add("active");
-    document.getElementById("page-" + tab.dataset.tab).classList.add("active");
-  });
-});
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// Audio engine
-// ═══════════════════════════════════════════════════════════════════════════════
-function getAudioCtx() {
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (audioCtx.state === "suspended") audioCtx.resume();
-  return audioCtx;
-}
-
-function base64ToArrayBuffer(b64) {
-  const binary = atob(b64);
-  const buf = new ArrayBuffer(binary.length);
-  const view = new Uint8Array(buf);
-  for (let i = 0; i < binary.length; i++) view[i] = binary.charCodeAt(i);
-  return buf;
-}
-
-function stopAudio() {
-  if (currentSrc) { try { currentSrc.stop(); } catch(_) {} currentSrc = null; }
-}
-
-async function playAudio(b64) {
-  if (!b64) return;
-  stopAudio();
-  const ctx = getAudioCtx();
+// ════════════════════════════════════════════
+//  WEBSOCKET
+// ════════════════════════════════════════════
+function connectWS() {
   try {
-    const decoded = await ctx.decodeAudioData(base64ToArrayBuffer(b64));
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    state.ws = new WebSocket(`${protocol}//${location.host}/ws`);
+    state.ws.onopen = () => {
+      const lang = document.getElementById('langSelect').value;
+      state.ws.send(JSON.stringify({ type: 'start', language: lang }));
+      setStatus('Connected — tap mic to speak');
+    };
+    state.ws.onmessage = handleWSMessage;
+    state.ws.onerror = () => setStatus('Connection error');
+    state.ws.onclose = () => { setStatus('Disconnected'); setTimeout(connectWS, 3000); };
+  } catch(e) {
+    setStatus('Could not connect — demo mode');
+  }
+}
+
+function handleWSMessage(event) {
+  let msg;
+  try { msg = JSON.parse(event.data); } catch(e) { return; }
+
+  switch(msg.type) {
+    case 'status':
+      setStatus(msg.text || msg.message || '');
+      break;
+    case 'reply':
+      if (msg.transcript) showTranscript(msg.transcript);
+      if (msg.text) showReply(msg.text);
+      if (msg.audio) playAudioB64(msg.audio);
+      if (msg.weather) updateWeather(msg.weather);
+      if (msg.packing) updatePacking(msg.packing);
+      setStatus('Tap the mic to speak');
+      break;
+    case 'destination_detected':
+      showDestBanner(msg.destination || msg.name || '');
+      break;
+    case 'weather_data':
+      updateWeather(msg.data || msg);
+      break;
+    case 'packing_data':
+      updatePacking(msg.data || msg);
+      break;
+    case 'error':
+      setStatus('Error: ' + (msg.message || msg.text || 'Unknown'));
+      break;
+  }
+}
+
+// ════════════════════════════════════════════
+//  MIC / RECORDING
+// ════════════════════════════════════════════
+function getSupportedMimeType() {
+  const types = ['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/aac','audio/ogg;codecs=opus'];
+  for (const t of types) { if (MediaRecorder.isTypeSupported(t)) return t; }
+  return '';
+}
+
+async function toggleMic() {
+  if (state.recording) { stopRecording(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    startRecording(stream);
+  } catch(e) {
+    setStatus('Microphone access denied');
+  }
+}
+
+function startRecording(stream) {
+  state.recording = true;
+  document.getElementById('micBtn').classList.add('recording');
+  document.getElementById('micRing').classList.add('pulse');
+  document.getElementById('waveform').classList.add('active');
+  setStatus('Listening...');
+
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AudioContext();
+  const source = ctx.createMediaStreamSource(stream);
+  state.analyser = ctx.createAnalyser();
+  state.analyser.fftSize = 256;
+  source.connect(state.analyser);
+  startWaveform();
+  startSilenceDetection();
+
+  const mimeType = getSupportedMimeType();
+  state.mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : {});
+  state.audioChunks = [];
+  state.mediaRecorder.ondataavailable = e => { if (e.data.size > 0) state.audioChunks.push(e.data); };
+  state.mediaRecorder.onstop = sendAudio;
+  state.mediaRecorder.start(100);
+}
+
+function stopRecording() {
+  if (!state.recording) return;
+  state.recording = false;
+  clearInterval(state.silenceTimer);
+  clearInterval(state.waveformInterval);
+  document.getElementById('micBtn').classList.remove('recording');
+  document.getElementById('micRing').classList.remove('pulse');
+  document.getElementById('waveform').classList.remove('active');
+  resetWaveform();
+  setStatus('Processing...');
+  if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+    state.mediaRecorder.stop();
+    state.mediaRecorder.stream.getTracks().forEach(t => t.stop());
+  }
+}
+
+function sendAudio() {
+  if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
+    setStatus('Not connected');
+    return;
+  }
+  const blob = new Blob(state.audioChunks, { type: state.mediaRecorder.mimeType || 'audio/webm' });
+  state.ws.send(JSON.stringify({
+    type: 'recording_meta',
+    mimeType: blob.type,
+    size: blob.size,
+    language: document.getElementById('langSelect').value
+  }));
+  state.ws.send(blob);
+}
+
+function startSilenceDetection() {
+  const data = new Uint8Array(state.analyser.frequencyBinCount);
+  let silenceStart = null;
+  state.silenceTimer = setInterval(() => {
+    state.analyser.getByteFrequencyData(data);
+    const avg = data.reduce((a,b) => a+b, 0) / data.length;
+    if (avg < 8) {
+      if (!silenceStart) silenceStart = Date.now();
+      else if (Date.now() - silenceStart > 1800) stopRecording();
+    } else {
+      silenceStart = null;
+    }
+  }, 100);
+}
+
+function startWaveform() {
+  const bars = document.querySelectorAll('#waveform .bar');
+  const data = new Uint8Array(state.analyser.frequencyBinCount);
+  state.waveformInterval = setInterval(() => {
+    state.analyser.getByteFrequencyData(data);
+    bars.forEach((bar, i) => {
+      const idx = Math.floor(i * data.length / 7);
+      const h = Math.max(4, (data[idx] / 255) * 32);
+      bar.style.height = h + 'px';
+    });
+  }, 60);
+}
+
+function resetWaveform() {
+  document.querySelectorAll('#waveform .bar').forEach(b => b.style.height = '6px');
+}
+
+// ════════════════════════════════════════════
+//  AUDIO PLAYBACK
+// ════════════════════════════════════════════
+async function playAudioB64(b64) {
+  try {
+    const bytes = atob(b64);
+    const buf = new Uint8Array(bytes.length);
+    for (let i = 0; i < bytes.length; i++) buf[i] = bytes.charCodeAt(i);
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioContext();
+    const decoded = await ctx.decodeAudioData(buf.buffer);
     const src = ctx.createBufferSource();
     src.buffer = decoded;
     src.connect(ctx.destination);
-    src.start(0);
-    currentSrc = src;
-    src.onended = () => { if (currentSrc === src) currentSrc = null; };
-  } catch(e) { console.error("Audio error:", e); }
+    src.start();
+  } catch(e) {}
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// WebSocket
-// ═══════════════════════════════════════════════════════════════════════════════
-function connect() {
-  const proto = location.protocol === "https:" ? "wss" : "ws";
-  ws = new WebSocket(`${proto}://${location.host}/ws`);
-
-  ws.onopen = () => {
-    setStatus("Connected", true);
-    ws.send(JSON.stringify({ type: "start", language }));
-    getAudioCtx();
-  };
-  ws.onclose = () => {
-    setStatus("Reconnecting…", false);
-    setTimeout(connect, 2000);
-  };
-  ws.onmessage = (event) => {
-    const msg = JSON.parse(event.data);
-    handleServerMessage(msg);
-  };
+// ════════════════════════════════════════════
+//  UI HELPERS
+// ════════════════════════════════════════════
+function setStatus(text) {
+  document.getElementById('statusText').textContent = text;
 }
 
-function handleServerMessage(msg) {
-  if (msg.type === "status" || msg.type === "error") {
-    setStatus(msg.text, msg.type !== "error");
-    return;
-  }
-
-  if (msg.type === "destination_detected") {
-    showDestinationBanner(msg.destination);
-    return;
-  }
-
-  if (msg.type === "reply") {
-    if (msg.transcript) {
-      const el = document.getElementById(
-        activeMicBtn?.id === "mic-btn-pack" ? "pack-transcript" : "voice-transcript"
-      );
-      if (el) el.textContent = `"${msg.transcript}"`;
-    }
-    const replyEl = document.getElementById(
-      activeMicBtn?.id === "mic-btn-pack" ? "pack-reply" : "reply-text"
-    );
-    if (replyEl) {
-      replyEl.textContent = msg.text || "";
-      replyEl.classList.remove("empty");
-    }
-    if (msg.audio) playAudio(msg.audio);
-    if (msg.destination) setDestination(msg.destination);
-    if (msg.weather) renderWeather(msg.weather);
-    if (msg.packing) renderPacking(msg.packing);
-    enableMic();
-  }
-
-  if (msg.type === "weather_data") {
-    if (msg.destination) setDestination(msg.destination);
-    if (msg.weather) renderWeather(msg.weather);
-    if (msg.packing) renderPacking(msg.packing);
-  }
+function showTranscript(text) {
+  const el = document.getElementById('transcriptBubble');
+  el.textContent = '"' + text + '"';
+  el.classList.add('show');
 }
 
-function setStatus(text, connected) {
-  document.getElementById("status-text").textContent = text;
-  const dot = document.getElementById("status-dot");
-  dot.className = "status-dot" + (connected ? " connected" : "");
+function showReply(text) {
+  const el = document.getElementById('replyCard');
+  document.getElementById('replyText').textContent = text;
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// Mic recording
-// ═══════════════════════════════════════════════════════════════════════════════
-function getSupportedMimeType() {
-  const types = ["audio/webm", "audio/mp4", "audio/aac", "audio/ogg"];
-  for (const t of types) {
-    if (MediaRecorder.isTypeSupported(t)) return t;
-  }
-  return "";
+function showDestBanner(dest) {
+  state.pendingDestination = dest;
+  document.getElementById('destBannerName').textContent = dest;
+  const banner = document.getElementById('destBanner');
+  banner.classList.remove('show');
+  void banner.offsetWidth;
+  banner.classList.add('show');
 }
 
-// ── Waveform visualizer ────────────────────────────────────────────────────
-let analyser = null;
-let waveformRaf = null;
-const waveformBars = document.querySelectorAll(".waveform-bar");
-
-function startWaveform() {
-  const waveformEl = document.getElementById("waveform");
-  if (waveformEl) waveformEl.classList.add("active");
-  if (!analyser) return;
-  const data = new Uint8Array(analyser.frequencyBinCount);
-  function draw() {
-    analyser.getByteFrequencyData(data);
-    const step = Math.floor(data.length / waveformBars.length);
-    waveformBars.forEach((bar, i) => {
-      const val = data[i * step] / 255;
-      bar.style.height = `${6 + val * 22}px`;
-      bar.style.opacity = 0.4 + val * 0.6;
-    });
-    waveformRaf = requestAnimationFrame(draw);
-  }
-  draw();
+function confirmDestination() {
+  state.destination = state.pendingDestination;
+  document.getElementById('destBanner').classList.remove('show');
+  document.getElementById('tripCard').classList.add('show');
+  document.getElementById('tripDest').textContent = state.destination;
+  document.getElementById('tripTemp').textContent = state.weatherData
+    ? formatTemp(state.weatherData.current_temp || state.weatherData.temperature) : '—';
 }
 
-function stopWaveform() {
-  const waveformEl = document.getElementById("waveform");
-  if (waveformEl) waveformEl.classList.remove("active");
-  if (waveformRaf) { cancelAnimationFrame(waveformRaf); waveformRaf = null; }
-  waveformBars.forEach(b => { b.style.height = "6px"; b.style.opacity = "1"; });
+function toggleMenu() {}
+
+// ════════════════════════════════════════════
+//  WEATHER
+// ════════════════════════════════════════════
+function updateWeather(data) {
+  state.weatherData = data;
+  document.getElementById('weatherNoDest').style.display = 'none';
+  document.getElementById('weatherContent').classList.add('show');
+
+  const city = data.city || data.destination || state.destination || '—';
+  const temp = data.current_temp ?? data.temperature ?? data.temp ?? '—';
+  const condition = data.condition || data.description || '—';
+  const feelsLike = data.feels_like ?? data.feelsLike ?? '—';
+  const wind = data.wind_speed ?? data.wind ?? '—';
+  const uv = data.uv_index ?? data.uv ?? 3;
+
+  document.getElementById('wCity').textContent = city;
+  document.getElementById('wTemp').textContent = formatTemp(temp) + '°';
+  document.getElementById('wCondition').textContent = condition;
+  document.getElementById('wFeels').textContent = `Feels like ${formatTemp(feelsLike)}° · Wind ${wind} km/h`;
+  document.getElementById('sunriseLabel').textContent = `Mild sun · UV ${uv}`;
+
+  if (!state.destination) state.destination = city;
+
+  renderSunriseArc(data.sunrise || '06:30', data.sunset || '18:30');
+  renderHourly(data.hourly || generateHourly(temp));
+  renderWeekly(data.weekly || data.forecast || generateWeekly(temp));
+
+  document.getElementById('tripCard').classList.add('show');
+  document.getElementById('tripDest').textContent = city;
+  document.getElementById('tripTemp').textContent = formatTemp(temp) + '°';
 }
 
-// ── Silence detection ──────────────────────────────────────────────────────
-let silenceTimer = null;
-const SILENCE_THRESHOLD = 10;   // audio level 0-255
-const SILENCE_DURATION  = 1800; // ms of silence before auto-stop
-
-function startSilenceDetection(btn) {
-  if (!analyser) return;
-  const data = new Uint8Array(analyser.frequencyBinCount);
-  function check() {
-    if (!isRecording) return;
-    analyser.getByteFrequencyData(data);
-    const avg = data.reduce((a, b) => a + b, 0) / data.length;
-    if (avg < SILENCE_THRESHOLD) {
-      if (!silenceTimer) {
-        silenceTimer = setTimeout(() => {
-          if (isRecording) stopRec(btn);
-        }, SILENCE_DURATION);
-      }
-    } else {
-      if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
-    }
-    if (isRecording) requestAnimationFrame(check);
-  }
-  requestAnimationFrame(check);
+function formatTemp(t) {
+  if (t === '—' || t === undefined || t === null) return '—';
+  const c = parseFloat(t);
+  if (isNaN(c)) return t;
+  return state.useCelsius ? Math.round(c) : Math.round(c * 9/5 + 32);
 }
 
-function clearSilenceTimer() {
-  if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
-}
+function renderSunriseArc(sunrise, sunset) {
+  const svg = document.getElementById('sunriseArc');
+  const now = new Date();
+  const toMin = s => { const [h,m] = s.split(':').map(Number); return h*60+m; };
+  const riseMin = toMin(sunrise), setMin = toMin(sunset);
+  const nowMin = now.getHours()*60 + now.getMinutes();
+  const pct = Math.max(0, Math.min(1, (nowMin - riseMin) / (setMin - riseMin)));
 
-// ── Mic setup ──────────────────────────────────────────────────────────────
-async function setupMic() {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  // Arc: semicircle from (20,100) to (280,100) top via (150,20)
+  const r = 130, cx = 150, cy = 110;
+  const arcX = t => cx + r * Math.cos(Math.PI - t * Math.PI);
+  const arcY = t => cy - r * Math.sin(t * Math.PI);
+  const dotX = arcX(pct), dotY = arcY(pct);
 
-  // Wire up analyser for waveform + silence detection
-  const ctx = getAudioCtx();
-  const source = ctx.createMediaStreamSource(stream);
-  analyser = ctx.createAnalyser();
-  analyser.fftSize = 256;
-  analyser.smoothingTimeConstant = 0.6;
-  source.connect(analyser);
-
-  const mimeType = getSupportedMimeType();
-  mediaRecorder = mimeType
-    ? new MediaRecorder(stream, { mimeType })
-    : new MediaRecorder(stream);
-  const codec = mediaRecorder.mimeType.includes("mp4") ? "mp4"
-              : mediaRecorder.mimeType.includes("aac")  ? "aac"
-              : mediaRecorder.mimeType.includes("ogg")  ? "ogg"
-              : "webm";
-  mediaRecorder._codec = codec;
-
-  mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
-  mediaRecorder.onstop = async () => {
-    stopWaveform();
-    clearSilenceTimer();
-    const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType });
-    audioChunks = [];
-    if (ws?.readyState === 1) {
-      const duration_s = (Date.now() - recordingStart) / 1000;
-      ws.send(JSON.stringify({ type: "recording_meta", duration_s, codec: mediaRecorder._codec }));
-      ws.send(await blob.arrayBuffer());
-    }
-  };
-}
-
-function startRec(btn) {
-  if (!mediaRecorder || isRecording || btn.disabled) return;
-  stopAudio();
-  activeMicBtn = btn;
-  isRecording = true;
-  audioChunks = [];
-  recordingStart = Date.now();
-  mediaRecorder.start(100); // collect in 100ms chunks for responsiveness
-
-  // Visual state
-  btn.classList.add("recording");
-  btn.textContent = "⏹";
-  document.getElementById("mic-ring")?.classList.add("recording");
-  const hintEl = document.getElementById("voice-hint");
-  if (hintEl) { hintEl.textContent = "Tap to stop"; hintEl.className = "voice-hint recording"; }
-  const transcriptEl = document.getElementById(
-    btn.id === "mic-btn-pack" ? "pack-transcript" : "voice-transcript"
-  );
-  if (transcriptEl) transcriptEl.textContent = "Listening…";
-
-  // Haptic
-  if (navigator.vibrate) navigator.vibrate(40);
-
-  // Waveform + silence detection
-  startWaveform();
-  startSilenceDetection(btn);
-}
-
-function stopRec(btn) {
-  if (!mediaRecorder || !isRecording) return;
-  isRecording = false;
-  clearSilenceTimer();
-  mediaRecorder.stop();
-
-  btn.classList.remove("recording");
-  btn.classList.add("processing");
-  btn.textContent = "⏳";
-  document.getElementById("mic-ring")?.classList.remove("recording");
-  const hintEl = document.getElementById("voice-hint");
-  if (hintEl) { hintEl.textContent = "Processing…"; hintEl.className = "voice-hint processing"; }
-
-  if (navigator.vibrate) navigator.vibrate(20);
-  setStatus("Processing…", true);
-}
-
-function enableMic() {
-  document.querySelectorAll(".mic-btn").forEach(b => {
-    b.disabled = false;
-    b.classList.remove("recording", "processing");
-    b.textContent = "🎤";
-  });
-  const hintEl = document.getElementById("voice-hint");
-  if (hintEl) { hintEl.textContent = "Tap to speak — any Indian language"; hintEl.className = "voice-hint"; }
-}
-
-function bindMicBtn(btn) {
-  // Tap-to-toggle: one tap starts, next tap stops
-  async function handleTap(e) {
-    e.preventDefault();
-    getAudioCtx();
-    if (!mediaRecorder) {
-      btn.textContent = "⏳";
-      await setupMic().catch(err => { setStatus("Mic denied: " + err.message, false); return; });
-    }
-    if (isRecording && activeMicBtn === btn) {
-      stopRec(btn);
-    } else if (!isRecording) {
-      startRec(btn);
-    }
-  }
-
-  btn.addEventListener("touchend", handleTap, { passive: false });
-  btn.addEventListener("click", handleTap);
-}
-
-bindMicBtn(document.getElementById("mic-btn"));
-bindMicBtn(document.getElementById("mic-btn-pack"));
-
-// Connect on page load
-connect();
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// Destination search
-// ═══════════════════════════════════════════════════════════════════════════════
-document.getElementById("dest-search-btn").addEventListener("click", () => {
-  const dest = document.getElementById("dest-input").value.trim();
-  if (!dest) return;
-  if (!ws || ws.readyState !== 1) { connect(); setTimeout(() => requestDestination(dest), 1000); return; }
-  requestDestination(dest);
-});
-
-function requestDestination(dest) {
-  if (!ws || ws.readyState !== 1) return;
-  ws.send(JSON.stringify({ type: "confirm_destination", destination: dest }));
-  setDestination(dest);
-  setStatus(`Getting weather + packing for ${dest}…`, true);
-}
-document.getElementById("dest-input").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") document.getElementById("dest-search-btn").click();
-});
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// Render weather
-// ═══════════════════════════════════════════════════════════════════════════════
-function renderWeather(data) {
-  const loc = data.location;
-  const cur = data.current;
-
-  // Location
-  const locStr = [loc.name, loc.state || loc.country].filter(Boolean).join(", ");
-  document.getElementById("weather-location").textContent = `📍 ${locStr}`;
-  document.getElementById("weather-emoji").textContent = cur.emoji;
-  document.getElementById("weather-temp").textContent = `${cur.temp_c}°C`;
-  document.getElementById("weather-desc").textContent = cur.description;
-
-  document.getElementById("weather-meta").innerHTML = `
-    <span class="weather-meta-item">🌡️ Feels ${cur.feels_like_c}°C</span>
-    <span class="weather-meta-item">💧 ${cur.humidity}%</span>
-    <span class="weather-meta-item">💨 ${cur.wind_kph} km/h</span>
+  svg.innerHTML = `
+    <path d="M20 110 A130 130 0 0 1 280 110" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="2" stroke-dasharray="4 4"/>
+    <circle cx="20" cy="110" r="5" fill="#fbbf24"/>
+    <circle cx="280" cy="110" r="5" fill="#f97316" opacity="0.7"/>
+    <text x="20" y="118" text-anchor="middle" fill="rgba(255,255,255,0.7)" font-size="10">${sunrise}</text>
+    <text x="280" y="118" text-anchor="middle" fill="rgba(255,255,255,0.7)" font-size="10">${sunset}</text>
+    <circle cx="${dotX}" cy="${dotY}" r="8" fill="#fbbf24" opacity="0.9"/>
+    <circle cx="${dotX}" cy="${dotY}" r="4" fill="white"/>
   `;
+}
 
-  // Hourly
-  document.getElementById("hourly-strip").innerHTML = data.hourly.slice(0, 12).map(h => {
-    const time = h.time.slice(11, 16);
-    return `<div class="hourly-item">
-      <div class="hourly-time">${time}</div>
-      <div class="hourly-emoji">${h.emoji}</div>
-      <div class="hourly-temp">${h.temp_c}°</div>
+function renderHourly(hours) {
+  const container = document.getElementById('hourlyScroll');
+  container.innerHTML = hours.slice(0, 12).map(h =>
+    `<div class="hourly-item">
+      <span class="hourly-time">${h.time}</span>
+      <span class="hourly-emoji">${h.emoji || '⛅'}</span>
+      <span class="hourly-temp">${formatTemp(h.temp)}°</span>
+    </div>`
+  ).join('');
+}
+
+function renderWeekly(days) {
+  const container = document.getElementById('weeklyBars');
+  const maxTemp = Math.max(...days.map(d => parseFloat(d.max || d.temp || 30)));
+  const today = new Date().getDay();
+  const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  container.innerHTML = days.slice(0, 7).map((d, i) => {
+    const pct = Math.max(20, ((d.max || d.temp || 25) / maxTemp) * 70);
+    const isToday = i === 0;
+    return `<div class="weekly-day">
+      <span class="weekly-day-max">${formatTemp(d.max || d.temp)}°</span>
+      <div class="weekly-bar ${isToday ? 'today' : ''}" style="height:${pct}px"></div>
+      <span class="weekly-day-name">${isToday ? 'Today' : (d.day || dayNames[(today + i) % 7])}</span>
     </div>`;
-  }).join("");
+  }).join('');
+}
 
-  // Daily
-  document.getElementById("daily-list").innerHTML = data.daily.map(d => `
-    <div class="daily-item">
-      <div class="daily-label">${d.label}</div>
-      <div class="daily-emoji">${d.emoji}</div>
-      <div class="daily-desc">${d.description}</div>
-      <div class="daily-temps">${d.max_c}° <span>/ ${d.min_c}°</span></div>
+function generateHourly(baseTemp) {
+  const emojis = ['🌙','🌙','⭐','🌅','☀️','☀️','⛅','🌤️','☀️','☀️','🌤️','⛅','🌥️','☁️','🌦️','🌤️','☀️','🌅','🌆','🌙'];
+  const now = new Date().getHours();
+  return Array.from({length: 12}, (_, i) => {
+    const h = (now + i) % 24;
+    const variation = Math.sin(h * Math.PI / 12) * 5;
+    return { time: h === 0 ? '12am' : h < 12 ? `${h}am` : h === 12 ? '12pm' : `${h-12}pm`, emoji: emojis[h], temp: Math.round(parseFloat(baseTemp) + variation) };
+  });
+}
+
+function generateWeekly(baseTemp) {
+  const days = ['Today','Mon','Tue','Wed','Thu','Fri','Sat'];
+  return days.map((d, i) => ({ day: d, max: Math.round(parseFloat(baseTemp) + (Math.random()-0.5)*6), min: Math.round(parseFloat(baseTemp) - 5) }));
+}
+
+function toggleTempUnit() {
+  state.useCelsius = !state.useCelsius;
+  document.getElementById('tempToggle').textContent = state.useCelsius ? '°C' : '°F';
+  if (state.weatherData) updateWeather(state.weatherData);
+  if (state.packingData) renderPacking(state.packingData);
+}
+
+// ════════════════════════════════════════════
+//  PACKING
+// ════════════════════════════════════════════
+function updatePacking(data) {
+  state.packingData = data;
+  document.getElementById('packBadge').classList.add('show');
+
+  if (data.forecast) renderForecastRows(data.forecast);
+  if (data.categories) renderPacking(data.categories);
+  else if (data.items) renderPackingFromItems(data.items);
+  else renderDefaultPacking();
+}
+
+function renderForecastRows(forecast) {
+  const container = document.getElementById('forecastRows');
+  const condEmoji = c => ({ sunny:'☀️', clear:'☀️', cloudy:'☁️', rain:'🌧️', snow:'❄️', windy:'💨', partly_cloudy:'⛅' }[c?.toLowerCase()] || '⛅');
+  container.innerHTML = (forecast || []).slice(0, 7).map(d =>
+    `<div class="forecast-row">
+      <span class="forecast-day">${d.day || d.date || '—'}</span>
+      <span class="forecast-icon">${condEmoji(d.condition)}</span>
+      <span class="forecast-temps">${formatTemp(d.max || d.high)}° / ${formatTemp(d.min || d.low)}°</span>
+      <span class="forecast-rain">${d.rain_chance || d.rain || 0}% rain</span>
+    </div>`
+  ).join('');
+}
+
+function renderPacking(categories) {
+  const list = document.getElementById('packingList');
+  list.innerHTML = '';
+  let totalItems = 0, checkedItems = 0;
+
+  categories.forEach(cat => {
+    const div = document.createElement('div');
+    div.className = 'pack-category';
+    const items = (cat.items || []).map((item, idx) => {
+      totalItems++;
+      const id = `pack_${cat.name}_${idx}`;
+      return `<div class="pack-item" onclick="togglePackItem('${id}')">
+        <div class="pack-checkbox" id="cb_${id}"></div>
+        <span class="pack-item-name" id="lbl_${id}">${item.name || item}</span>
+      </div>`;
+    }).join('');
+    div.innerHTML = `<div class="pack-cat-title">${cat.emoji || '📦'} ${cat.name}</div>${items}`;
+    list.appendChild(div);
+  });
+
+  updatePackSummary(0, totalItems);
+  document.getElementById('packSummaryChip').style.display = 'inline-flex';
+}
+
+function renderDefaultPacking() {
+  const defaults = [
+    { name: 'Clothing', emoji: '👕', items: ['T-shirts','Comfortable pants','Light jacket','Swimwear','Sandals'] },
+    { name: 'Essentials', emoji: '🎒', items: ['Passport / ID','Phone charger','Power bank','Sunglasses','Earphones'] },
+    { name: 'Weather Gear', emoji: '☀️', items: ['Sunscreen SPF 50','Rain jacket','Umbrella','Hat / Cap','Water bottle'] },
+  ];
+  renderPacking(defaults);
+}
+
+function togglePackItem(id) {
+  const cb = document.getElementById('cb_' + id);
+  const lbl = document.getElementById('lbl_' + id);
+  cb.classList.toggle('checked');
+  lbl.classList.toggle('checked');
+
+  const all = document.querySelectorAll('.pack-checkbox');
+  const checked = document.querySelectorAll('.pack-checkbox.checked');
+  updatePackSummary(checked.length, all.length);
+}
+
+function updatePackSummary(done, total) {
+  document.getElementById('packSummaryChip').textContent = `${done} of ${total} packed`;
+}
+
+function renderPackingFromItems(items) {
+  renderPacking([{ name: 'Packing List', emoji: '🧳', items }]);
+}
+
+// ════════════════════════════════════════════
+//  GROUP
+// ════════════════════════════════════════════
+function createGroup() {
+  const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+  showGroup(code);
+}
+
+function showJoinInput() {
+  const wrap = document.getElementById('joinWrap');
+  wrap.style.display = wrap.style.display === 'none' ? 'flex' : 'none';
+}
+
+function joinGroup() {
+  const code = document.getElementById('groupCodeInput').value.trim().toUpperCase();
+  if (code.length < 3) return;
+  showGroup(code);
+}
+
+function showGroup(code) {
+  state.inGroup = true;
+  document.getElementById('joinWrap').style.display = 'none';
+  document.getElementById('groupStatusCard').style.display = 'block';
+  document.getElementById('groupName').textContent = `Group: ${code}`;
+  renderMembers();
+  startShareTimer();
+}
+
+function renderMembers() {
+  const members = [
+    { name: 'You', color: '#2563eb', status: 'live' },
+    { name: 'Priya', color: '#ef4444', status: 'live' },
+    { name: 'Rahul', color: '#22c55e', status: 'seen', time: '3 min ago' },
+    { name: 'Ananya', color: '#f59e0b', status: 'off' },
+  ];
+  document.getElementById('memberList').innerHTML = members.map(m => `
+    <div class="member-row">
+      <div class="member-avatar" style="background:${m.color}">${m.name[0]}</div>
+      <span class="member-name">${m.name}</span>
+      ${m.status === 'live' ? '<span class="member-badge badge-live">Live</span>' :
+        m.status === 'seen' ? `<span class="member-badge badge-seen">Last seen ${m.time || ''}</span>` :
+        '<span class="member-badge badge-off">Not sharing</span>'}
     </div>
-  `).join("");
-
-  document.getElementById("weather-card").style.display = "block";
-  document.getElementById("hourly-card").style.display = "block";
-  document.getElementById("daily-card").style.display = "block";
-
-  setStatus(`Weather loaded for ${loc.name}`, true);
+  `).join('');
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// Render packing list
-// ═══════════════════════════════════════════════════════════════════════════════
-function renderPacking(data) {
-  const wrap = document.getElementById("packing-list-wrap");
-  const list = document.getElementById("packing-list");
+function startShareTimer() {
+  state.shareSeconds = 0;
+  clearInterval(state.shareTimer);
+  state.shareTimer = setInterval(() => {
+    state.shareSeconds++;
+    document.getElementById('shareTime').textContent = Math.floor(state.shareSeconds / 60) || 1;
+  }, 1000);
+}
 
-  if (!data.categories || !data.categories.length) return;
+function stopSharing() {
+  clearInterval(state.shareTimer);
+  state.inGroup = false;
+  document.getElementById('groupStatusCard').style.display = 'none';
+}
 
-  list.innerHTML = data.categories.map(cat => `
-    <div class="pack-category">
-      <div class="pack-category-name">${cat.name}</div>
-      <div class="pack-items">
-        ${cat.items.map(item => `
-          <div class="pack-item" onclick="togglePackItem(this)">
-            <div class="pack-check">✓</div>
-            <span>${item}</span>
-          </div>
-        `).join("")}
+// ════════════════════════════════════════════
+//  EXPLORE
+// ════════════════════════════════════════════
+function renderCarousel(filter = null) {
+  const carousel = document.getElementById('destCarousel');
+  const cat = filter || state.selectedCategory;
+  const filtered = cat === 'All' ? destinations : destinations.filter(d => d.category === cat);
+
+  carousel.innerHTML = filtered.map((d, i) => `
+    <div class="dest-card" data-id="${d.id}" onclick="openDestDetail(${d.id})">
+      <img src="${d.img}" alt="${d.name}" loading="lazy" onerror="this.style.background='#4a6fa5'">
+      <div class="dest-card-overlay">
+        <div class="dest-card-name">${d.name}</div>
+        <div class="dest-card-loc">📍 ${d.location}</div>
+        <div class="dest-card-stars">${'★'.repeat(Math.floor(d.stars))} ${d.rating}</div>
       </div>
     </div>
-  `).join("");
+  `).join('');
 
-  wrap.style.display = "block";
-
-  // Badge the pack tab so user knows it's ready
-  const packTab = document.querySelector('[data-tab="pack"]');
-  packTab.innerHTML = `<span class="tab-icon">🎒</span>Smart Pack <span style="background:#E53935;color:white;border-radius:10px;padding:1px 6px;font-size:0.6rem;vertical-align:middle">✓</span>`;
+  // Center card detection on scroll
+  carousel.addEventListener('scroll', updateCenterCard, { passive: true });
+  setTimeout(updateCenterCard, 100);
 }
 
-function togglePackItem(el) {
-  el.classList.toggle("checked");
-}
-
-document.getElementById("clear-pack-btn").addEventListener("click", () => {
-  document.querySelectorAll(".pack-item.checked").forEach(el => el.classList.remove("checked"));
-});
-document.getElementById("check-all-btn").addEventListener("click", () => {
-  document.querySelectorAll(".pack-item").forEach(el => el.classList.add("checked"));
-});
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// Document scan
-// ═══════════════════════════════════════════════════════════════════════════════
-document.getElementById("scan-zone").addEventListener("click", () => {
-  document.getElementById("scan-file").click();
-});
-document.getElementById("scan-file").addEventListener("change", async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  await uploadScan(file);
-});
-
-async function uploadScan(file) {
-  const resultEl = document.getElementById("scan-result");
-  resultEl.style.display = "block";
-  resultEl.innerHTML = `<span class="spinner"></span> Scanning document…`;
-
-  const form = new FormData();
-  form.append("file", file);
-  form.append("language", language);
-
-  try {
-    const r = await fetch("/scan", { method: "POST", body: form });
-    const data = await r.json();
-
-    if (data.error) {
-      resultEl.innerHTML = `<span style="color:#E53935">Error: ${data.error}</span>`;
-      return;
+function updateCenterCard() {
+  const carousel = document.getElementById('destCarousel');
+  const cards = carousel.querySelectorAll('.dest-card');
+  const cw = carousel.getBoundingClientRect();
+  const centerX = cw.left + cw.width / 2;
+  cards.forEach(card => {
+    const r = card.getBoundingClientRect();
+    const cardCenter = r.left + r.width / 2;
+    if (Math.abs(cardCenter - centerX) < 60) {
+      card.classList.add('center-card');
+    } else {
+      card.classList.remove('center-card');
     }
+  });
+}
 
-    const trip = data.trip || {};
-    const fields = [
-      ["Type",        trip.doc_type],
-      ["Destination", trip.destination],
-      ["Origin",      trip.origin],
-      ["Travel date", trip.travel_date],
-      ["Return date", trip.return_date],
-      ["Passenger",   trip.passenger],
-      ["Booking ref", trip.booking_ref],
-    ].filter(([, v]) => v);
+function selectCategory(btn, cat) {
+  document.querySelectorAll('.cat-pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  state.selectedCategory = cat;
+  if (cat !== 'Search') renderCarousel(cat);
+}
 
-    resultEl.innerHTML = fields.map(([k, v]) => `
-      <div class="scan-field">
-        <span class="scan-field-label">${k}</span>
-        <span>${v}</span>
+function toggleSearch() {
+  const wrap = document.getElementById('exploreSearchWrap');
+  wrap.classList.toggle('show');
+  if (wrap.classList.contains('show')) document.getElementById('exploreSearch').focus();
+}
+
+function filterDestinations() {
+  const q = document.getElementById('exploreSearch').value.toLowerCase();
+  const filtered = destinations.filter(d =>
+    d.name.toLowerCase().includes(q) || d.location.toLowerCase().includes(q) || d.category.toLowerCase().includes(q)
+  );
+  const carousel = document.getElementById('destCarousel');
+  carousel.innerHTML = filtered.map(d => `
+    <div class="dest-card" data-id="${d.id}" onclick="openDestDetail(${d.id})">
+      <img src="${d.img}" alt="${d.name}" loading="lazy">
+      <div class="dest-card-overlay">
+        <div class="dest-card-name">${d.name}</div>
+        <div class="dest-card-loc">📍 ${d.location}</div>
+        <div class="dest-card-stars">${'★'.repeat(Math.floor(d.stars))} ${d.rating}</div>
       </div>
-    `).join("") || "No fields extracted.";
-
-    if (data.weather) renderWeather(data.weather);
-    if (data.announcement) {
-      const replyEl = document.getElementById("pack-reply");
-      if (replyEl) { replyEl.textContent = data.announcement; replyEl.classList.remove("empty"); }
-    }
-    if (data.audio) playAudio(data.audio);
-
-  } catch(err) {
-    resultEl.innerHTML = `<span style="color:#E53935">Scan failed: ${err.message}</span>`;
-  }
+    </div>
+  `).join('');
+  setTimeout(updateCenterCard, 100);
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// Group live location
-// ═══════════════════════════════════════════════════════════════════════════════
-document.getElementById("create-group-btn").addEventListener("click", async () => {
-  try {
-    const r = await fetch("/group/new");
-    const data = await r.json();
-    joinGroup(data.group_id, true);
-  } catch(e) {
-    setStatus("Could not create group", false);
-  }
-});
-
-document.getElementById("show-join-btn").addEventListener("click", () => {
-  document.getElementById("group-join-card").style.display = "block";
-  document.getElementById("group-join-toggle-card").style.display = "none";
-});
-
-document.getElementById("join-group-btn").addEventListener("click", () => {
-  const code = document.getElementById("group-code-input").value.trim().toUpperCase();
-  if (code.length === 6) joinGroup(code, false);
-});
-
-function joinGroup(id, created) {
-  groupId = id;
-  document.getElementById("group-code-display").textContent = id;
-  document.getElementById("group-active-card").style.display = "block";
-  document.getElementById("group-members-card").style.display = "block";
-  document.getElementById("group-create-card").style.display = "none";
-  document.getElementById("group-join-toggle-card").style.display = "none";
-  document.getElementById("group-join-card").style.display = "none";
-
-  const proto = location.protocol === "https:" ? "wss" : "ws";
-  groupWs = new WebSocket(`${proto}://${location.host}/group/${id}`);
-
-  groupWs.onmessage = (e) => {
-    const msg = JSON.parse(e.data);
-    if (msg.type === "member_joined" || msg.type === "member_left") {
-      memberCount = msg.count;
-      updateMembersList();
-    }
-  };
-
-  // Start sharing location
-  if (navigator.geolocation) {
-    navigator.geolocation.watchPosition((pos) => {
-      if (groupWs?.readyState === 1) {
-        groupWs.send(JSON.stringify({
-          type: "location",
-          lat: pos.coords.latitude,
-          lon: pos.coords.longitude,
-          name: "Me",
-        }));
-      }
-    }, null, { enableHighAccuracy: true });
-  }
+function openDestDetail(id) {
+  const dest = destinations.find(d => d.id === id);
+  if (!dest) return;
+  state.selectedDest = dest;
+  document.getElementById('destDetailImg').src = dest.img;
+  document.getElementById('destDetailName').textContent = dest.name;
+  document.getElementById('destDetailLoc').textContent = '📍 ' + dest.location;
+  document.getElementById('destDetailDesc').textContent = dest.desc;
+  document.getElementById('destDetail').classList.add('show');
 }
 
-function updateMembersList() {
-  const el = document.getElementById("group-members-list");
-  if (memberCount <= 1) {
-    el.innerHTML = `<div style="font-size:0.82rem;color:var(--text-soft);font-style:italic">Waiting for others to join…</div>`;
-  } else {
-    el.innerHTML = Array.from({ length: memberCount }, (_, i) => `
-      <div class="group-member">
-        <div class="member-dot"></div>
-        <span>Member ${i + 1}</span>
-      </div>
-    `).join("");
-  }
+function closeDestDetail() {
+  document.getElementById('destDetail').classList.remove('show');
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// Language selection
-// ═══════════════════════════════════════════════════════════════════════════════
-document.getElementById("lang-select").addEventListener("change", (e) => {
-  language = e.target.value;
-  document.getElementById("lang-chip").textContent = `🌐 ${LANG_LABELS[language] || "EN"}`;
-  if (ws?.readyState === 1) {
-    ws.send(JSON.stringify({ type: "start", language }));
-  }
+function getStartedWithDest() {
+  if (!state.selectedDest) return;
+  state.destination = state.selectedDest.name;
+  state.pendingDestination = state.selectedDest.name;
+  closeDestDetail();
+  document.getElementById('destBannerName').textContent = state.destination;
+  document.getElementById('destBanner').classList.add('show');
+  document.getElementById('tripCard').classList.add('show');
+  document.getElementById('tripDest').textContent = state.destination;
+  switchTab('weather');
+
+  // Simulate weather data for demo
+  setTimeout(() => {
+    updateWeather({
+      city: state.destination,
+      current_temp: 28,
+      feels_like: 30,
+      condition: 'Partly Cloudy',
+      wind_speed: 14,
+      uv_index: 5,
+      sunrise: '06:12',
+      sunset: '18:45',
+    });
+    renderDefaultPacking();
+  }, 400);
+}
+
+// ════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  renderCarousel();
+  renderDefaultPacking();
+  connectWS();
 });
 </script>
 </body>
