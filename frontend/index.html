@@ -123,44 +123,90 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       padding: 8px 0;
     }
+    .mic-ring {
+      position: relative;
+      width: 88px; height: 88px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .mic-ring-pulse {
+      position: absolute; inset: -8px;
+      border-radius: 50%;
+      background: rgba(11,61,145,0.12);
+      transform: scale(0);
+      transition: transform 0.2s ease;
+      pointer-events: none;
+    }
+    .mic-ring.recording .mic-ring-pulse {
+      transform: scale(1);
+      animation: ring-pulse 1.4s ease-in-out infinite;
+    }
+    @keyframes ring-pulse {
+      0%, 100% { transform: scale(1);    opacity: 0.5; }
+      50%       { transform: scale(1.18); opacity: 0.15; }
+    }
     .mic-btn {
-      width: 72px; height: 72px;
+      width: 80px; height: 80px;
       border-radius: 50%;
       background: var(--cobalt);
       border: none;
       cursor: pointer;
       display: flex; align-items: center; justify-content: center;
-      font-size: 1.8rem;
-      box-shadow: 0 4px 20px rgba(11,61,145,0.35);
-      transition: transform 0.1s, background 0.2s;
+      font-size: 2rem;
+      box-shadow: 0 6px 24px rgba(11,61,145,0.4);
+      transition: transform 0.15s, background 0.2s, box-shadow 0.2s;
       -webkit-tap-highlight-color: transparent;
-      touch-action: none;
+      touch-action: manipulation;
       flex-shrink: 0;
+      position: relative;
+      z-index: 1;
     }
-    .mic-btn:active { transform: scale(0.95); }
+    .mic-btn:active { transform: scale(0.93); }
     .mic-btn.recording {
       background: #E53935;
-      animation: pulse 1.2s infinite;
+      box-shadow: 0 6px 28px rgba(229,57,53,0.5);
     }
-    .mic-btn:disabled { opacity: 0.4; }
-    @keyframes pulse {
-      0%, 100% { box-shadow: 0 4px 20px rgba(229,57,53,0.35); }
-      50%       { box-shadow: 0 4px 32px rgba(229,57,53,0.6); }
+    .mic-btn.processing {
+      background: var(--sky);
+      box-shadow: 0 6px 24px rgba(79,157,217,0.4);
     }
+    .mic-btn:disabled { opacity: 0.5; pointer-events: none; }
+
+    /* Waveform bars */
+    .waveform {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      height: 28px;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .waveform.active { opacity: 1; }
+    .waveform-bar {
+      width: 4px;
+      border-radius: 2px;
+      background: var(--sky);
+      height: 6px;
+      transition: height 0.08s ease;
+    }
+
     .voice-hint {
       font-size: 0.72rem;
       color: var(--text-soft);
       text-align: center;
+      transition: color 0.2s;
     }
+    .voice-hint.recording { color: #E53935; font-weight: 700; }
+    .voice-hint.processing { color: var(--sky); }
     .voice-transcript {
-      font-size: 0.85rem;
+      font-size: 0.88rem;
       color: var(--text);
       text-align: center;
       min-height: 20px;
       font-style: italic;
+      line-height: 1.5;
     }
 
     /* ── AI reply bubble ─────────────────────────────────────────────────── */
@@ -597,8 +643,17 @@
     <div class="card">
       <div class="card-title">Ask by voice or search</div>
       <div class="voice-wrap">
-        <button class="mic-btn" id="mic-btn">🎤</button>
-        <div class="voice-hint">Hold to speak — any Indian language</div>
+        <div class="mic-ring" id="mic-ring">
+          <div class="mic-ring-pulse"></div>
+          <button class="mic-btn" id="mic-btn">🎤</button>
+        </div>
+        <div class="waveform" id="waveform">
+          <div class="waveform-bar"></div><div class="waveform-bar"></div>
+          <div class="waveform-bar"></div><div class="waveform-bar"></div>
+          <div class="waveform-bar"></div><div class="waveform-bar"></div>
+          <div class="waveform-bar"></div>
+        </div>
+        <div class="voice-hint" id="voice-hint">Tap to speak — any Indian language</div>
         <div class="voice-transcript" id="voice-transcript"></div>
       </div>
       <div class="reply-bubble empty" id="reply-text">Ask me about weather for any destination…</div>
@@ -960,8 +1015,78 @@ function getSupportedMimeType() {
   return "";
 }
 
+// ── Waveform visualizer ────────────────────────────────────────────────────
+let analyser = null;
+let waveformRaf = null;
+const waveformBars = document.querySelectorAll(".waveform-bar");
+
+function startWaveform() {
+  const waveformEl = document.getElementById("waveform");
+  if (waveformEl) waveformEl.classList.add("active");
+  if (!analyser) return;
+  const data = new Uint8Array(analyser.frequencyBinCount);
+  function draw() {
+    analyser.getByteFrequencyData(data);
+    const step = Math.floor(data.length / waveformBars.length);
+    waveformBars.forEach((bar, i) => {
+      const val = data[i * step] / 255;
+      bar.style.height = `${6 + val * 22}px`;
+      bar.style.opacity = 0.4 + val * 0.6;
+    });
+    waveformRaf = requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+function stopWaveform() {
+  const waveformEl = document.getElementById("waveform");
+  if (waveformEl) waveformEl.classList.remove("active");
+  if (waveformRaf) { cancelAnimationFrame(waveformRaf); waveformRaf = null; }
+  waveformBars.forEach(b => { b.style.height = "6px"; b.style.opacity = "1"; });
+}
+
+// ── Silence detection ──────────────────────────────────────────────────────
+let silenceTimer = null;
+const SILENCE_THRESHOLD = 10;   // audio level 0-255
+const SILENCE_DURATION  = 1800; // ms of silence before auto-stop
+
+function startSilenceDetection(btn) {
+  if (!analyser) return;
+  const data = new Uint8Array(analyser.frequencyBinCount);
+  function check() {
+    if (!isRecording) return;
+    analyser.getByteFrequencyData(data);
+    const avg = data.reduce((a, b) => a + b, 0) / data.length;
+    if (avg < SILENCE_THRESHOLD) {
+      if (!silenceTimer) {
+        silenceTimer = setTimeout(() => {
+          if (isRecording) stopRec(btn);
+        }, SILENCE_DURATION);
+      }
+    } else {
+      if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+    }
+    if (isRecording) requestAnimationFrame(check);
+  }
+  requestAnimationFrame(check);
+}
+
+function clearSilenceTimer() {
+  if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+}
+
+// ── Mic setup ──────────────────────────────────────────────────────────────
 async function setupMic() {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+  // Wire up analyser for waveform + silence detection
+  const ctx = getAudioCtx();
+  const source = ctx.createMediaStreamSource(stream);
+  analyser = ctx.createAnalyser();
+  analyser.fftSize = 256;
+  analyser.smoothingTimeConstant = 0.6;
+  source.connect(analyser);
+
   const mimeType = getSupportedMimeType();
   mediaRecorder = mimeType
     ? new MediaRecorder(stream, { mimeType })
@@ -974,13 +1099,14 @@ async function setupMic() {
 
   mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
   mediaRecorder.onstop = async () => {
+    stopWaveform();
+    clearSilenceTimer();
     const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType });
     audioChunks = [];
     if (ws?.readyState === 1) {
       const duration_s = (Date.now() - recordingStart) / 1000;
       ws.send(JSON.stringify({ type: "recording_meta", duration_s, codec: mediaRecorder._codec }));
       ws.send(await blob.arrayBuffer());
-      setStatus("Processing…", true);
     }
   };
 }
@@ -992,52 +1118,72 @@ function startRec(btn) {
   isRecording = true;
   audioChunks = [];
   recordingStart = Date.now();
-  mediaRecorder.start();
+  mediaRecorder.start(100); // collect in 100ms chunks for responsiveness
+
+  // Visual state
   btn.classList.add("recording");
-  btn.textContent = "🔴";
+  btn.textContent = "⏹";
+  document.getElementById("mic-ring")?.classList.add("recording");
+  const hintEl = document.getElementById("voice-hint");
+  if (hintEl) { hintEl.textContent = "Tap to stop"; hintEl.className = "voice-hint recording"; }
   const transcriptEl = document.getElementById(
     btn.id === "mic-btn-pack" ? "pack-transcript" : "voice-transcript"
   );
   if (transcriptEl) transcriptEl.textContent = "Listening…";
+
+  // Haptic
+  if (navigator.vibrate) navigator.vibrate(40);
+
+  // Waveform + silence detection
+  startWaveform();
+  startSilenceDetection(btn);
 }
 
 function stopRec(btn) {
   if (!mediaRecorder || !isRecording) return;
   isRecording = false;
+  clearSilenceTimer();
   mediaRecorder.stop();
+
   btn.classList.remove("recording");
-  btn.textContent = "🎤";
+  btn.classList.add("processing");
+  btn.textContent = "⏳";
+  document.getElementById("mic-ring")?.classList.remove("recording");
+  const hintEl = document.getElementById("voice-hint");
+  if (hintEl) { hintEl.textContent = "Processing…"; hintEl.className = "voice-hint processing"; }
+
+  if (navigator.vibrate) navigator.vibrate(20);
+  setStatus("Processing…", true);
 }
 
 function enableMic() {
-  document.querySelectorAll(".mic-btn").forEach(b => { b.disabled = false; b.textContent = "🎤"; });
-}
-
-function disableMic() {
-  document.querySelectorAll(".mic-btn").forEach(b => b.disabled = true);
+  document.querySelectorAll(".mic-btn").forEach(b => {
+    b.disabled = false;
+    b.classList.remove("recording", "processing");
+    b.textContent = "🎤";
+  });
+  const hintEl = document.getElementById("voice-hint");
+  if (hintEl) { hintEl.textContent = "Tap to speak — any Indian language"; hintEl.className = "voice-hint"; }
 }
 
 function bindMicBtn(btn) {
-  btn.addEventListener("touchstart", async (e) => {
+  // Tap-to-toggle: one tap starts, next tap stops
+  async function handleTap(e) {
     e.preventDefault();
     getAudioCtx();
     if (!mediaRecorder) {
       btn.textContent = "⏳";
-      await setupMic().catch(err => { setStatus("Mic denied: " + err.message, false); });
+      await setupMic().catch(err => { setStatus("Mic denied: " + err.message, false); return; });
     }
-    startRec(btn);
-  });
-  btn.addEventListener("touchend", (e) => { e.preventDefault(); stopRec(btn); });
+    if (isRecording && activeMicBtn === btn) {
+      stopRec(btn);
+    } else if (!isRecording) {
+      startRec(btn);
+    }
+  }
 
-  btn.addEventListener("mousedown", async () => {
-    getAudioCtx();
-    if (!mediaRecorder) {
-      btn.textContent = "⏳";
-      await setupMic().catch(err => { setStatus("Mic denied: " + err.message, false); });
-    }
-    startRec(btn);
-  });
-  btn.addEventListener("mouseup", () => stopRec(btn));
+  btn.addEventListener("touchend", handleTap, { passive: false });
+  btn.addEventListener("click", handleTap);
 }
 
 bindMicBtn(document.getElementById("mic-btn"));
