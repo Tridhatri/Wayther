@@ -5,9 +5,12 @@ Sarvam Document AI wrappers for scanning travel documents
 """
 
 import asyncio
-import base64
+import io
+import json
 import os
+import re
 import time
+import zipfile
 from typing import Optional
 import httpx
 from dotenv import load_dotenv
@@ -18,106 +21,132 @@ API_KEY  = os.environ.get("SARVAM_API_KEY", "")
 BASE_URL = "https://api.sarvam.ai"
 HEADERS  = {"api-subscription-key": API_KEY}
 
+TERMINAL_STATES = {"completed", "partially_completed", "failed", "rejected"}
 
-def _encode_file(file_bytes: bytes, filename: str) -> dict:
-    """Encode file bytes to base64 for Document AI submission."""
+
+async def _submit_parse_job(file_bytes: bytes, filename: str) -> str:
+    """Submit a Document AI parse job, return job_id."""
     ext = filename.rsplit(".", 1)[-1].lower()
-    mime_map = {
-        "pdf":  "application/pdf",
-        "png":  "image/png",
-        "jpg":  "image/jpeg",
-        "jpeg": "image/jpeg",
-        "webp": "image/webp",
-    }
-    mime = mime_map.get(ext, "application/octet-stream")
-    b64  = base64.b64encode(file_bytes).decode()
-    return {"data": b64, "mime_type": mime, "filename": filename}
-
-
-async def _submit_doc_job(file_bytes: bytes, filename: str, prompt: str) -> str:
-    """Submit a Document AI extract job, return request_id."""
-    ext = filename.rsplit(".", 1)[-1].lower()
-    mime_map = {"pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg"}
+    mime_map = {"pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp"}
     mime = mime_map.get(ext, "application/pdf")
+
     async with httpx.AsyncClient(timeout=60, headers=HEADERS) as client:
         r = await client.post(
             f"{BASE_URL}/doc-ai/v1/job/parse",
             files={"file": (filename, file_bytes, mime)},
         )
         r.raise_for_status()
-        data = r.json()
-        return data.get("request_id") or data.get("job_id") or data.get("id")
+        return r.json()["job_id"]
 
 
-async def _poll_doc_job(request_id: str, max_wait: int = 90) -> dict:
-    """Poll Document AI job until done, return result dict."""
+async def _poll_until_done(job_id: str, max_wait: int = 120) -> str:
+    """
+    Poll job status until terminal, then fetch and return parsed markdown text.
+    """
     deadline = time.time() + max_wait
-    async with httpx.AsyncClient(timeout=10, headers=HEADERS) as client:
+    async with httpx.AsyncClient(timeout=15, headers=HEADERS) as client:
+        # 1. Poll status
         while time.time() < deadline:
-            r = await client.get(f"{BASE_URL}/doc-ai/v1/job/{request_id}")
+            r = await client.get(f"{BASE_URL}/doc-ai/v1/job/{job_id}/status")
             r.raise_for_status()
             data = r.json()
             status = data.get("status", "").lower()
-            if status in ("completed", "done", "success"):
-                return data
-            if status in ("failed", "error"):
-                raise RuntimeError(f"Document AI job failed: {data.get('error')}")
-            await asyncio.sleep(3)
-    raise TimeoutError(f"Document AI job timed out after {max_wait}s")
+            if status in TERMINAL_STATES:
+                break
+            await asyncio.sleep(4)
+        else:
+            raise TimeoutError(f"Document AI job {job_id} timed out")
+
+        if status in ("failed", "rejected"):
+            raise RuntimeError(f"Document AI job {status}: {data}")
+
+        # 2. Get download URL
+        r = await client.get(f"{BASE_URL}/doc-ai/v1/job/{job_id}/download-url")
+        r.raise_for_status()
+        download_url = r.json().get("url") or r.json().get("download_url")
+
+        if not download_url:
+            raise RuntimeError(f"No download URL in response: {r.json()}")
+
+        # 3. Download the ZIP
+        r = await client.get(download_url)
+        r.raise_for_status()
+
+    # 4. Extract markdown from ZIP
+    with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
+        md_files = [f for f in zf.namelist() if f.endswith(".md")]
+        if md_files:
+            return zf.read(md_files[0]).decode("utf-8", errors="replace")
+        # Fallback: concatenate all text files
+        text_parts = []
+        for name in zf.namelist():
+            if not name.endswith((".json", ".png", ".jpg")):
+                try:
+                    text_parts.append(zf.read(name).decode("utf-8", errors="replace"))
+                except Exception:
+                    pass
+        return "\n\n".join(text_parts)
 
 
 async def extract_travel_doc(file_bytes: bytes, filename: str) -> dict:
     """
     Scan a travel document (boarding pass, train ticket, hotel booking)
-    and extract structured trip information.
+    and extract structured trip information using Document AI + LLM.
 
     Returns:
     {
       "origin":        str or None,
       "destination":   str or None,
-      "travel_date":   str or None,   # ISO date YYYY-MM-DD
+      "travel_date":   str or None,
       "return_date":   str or None,
       "passenger":     str or None,
       "booking_ref":   str or None,
-      "doc_type":      str,           # "flight" | "train" | "hotel" | "unknown"
-      "raw":           str,           # full extracted text
+      "doc_type":      str,
+      "raw":           str,
     }
     """
-    prompt = """Extract the following fields from this travel document and return as JSON:
-- origin: departure city or station name (string or null)
-- destination: arrival city or destination name (string or null)
-- travel_date: date of travel in YYYY-MM-DD format (string or null)
-- return_date: return/check-out date in YYYY-MM-DD format if present (string or null)
-- passenger: passenger or guest name (string or null)
-- booking_ref: booking reference, PNR, or reservation number (string or null)
-- doc_type: one of "flight", "train", "hotel", or "unknown"
+    # Step 1: Parse document to markdown via Sarvam Document AI
+    job_id = await _submit_parse_job(file_bytes, filename)
+    raw_text = await _poll_until_done(job_id)
 
-Return only valid JSON with these exact keys."""
+    # Step 2: Use Sarvam LLM to extract structured fields from the markdown
+    import sarvam_client as sarvam
 
-    request_id = await _submit_doc_job(file_bytes, filename, prompt)
-    result = await _poll_doc_job(request_id)
+    extraction_prompt = f"""Extract travel booking details from the following document text and return as JSON.
 
-    # Parse endpoint returns text in various keys depending on API version
-    raw_text = (
-        result.get("text") or result.get("result") or
-        result.get("output") or result.get("parsed_text") or
-        result.get("content") or str(result)
+Document text:
+{raw_text[:3000]}
+
+Return ONLY valid JSON with these exact keys (use null if not found):
+{{
+  "origin": "departure city or station",
+  "destination": "arrival city or destination",
+  "travel_date": "YYYY-MM-DD",
+  "return_date": "YYYY-MM-DD",
+  "passenger": "passenger name",
+  "booking_ref": "PNR or booking reference",
+  "doc_type": "flight" or "train" or "hotel" or "unknown"
+}}"""
+
+    llm_response = await sarvam.chat_async(
+        messages=[{"role": "user", "content": extraction_prompt}],
+        system_prompt="You extract structured data from travel documents. Return only valid JSON.",
+        max_tokens=300,
     )
 
-    # Try to parse the JSON the model returned
-    import json, re
     extracted = {
         "origin": None, "destination": None,
         "travel_date": None, "return_date": None,
         "passenger": None, "booking_ref": None,
         "doc_type": "unknown", "raw": raw_text,
     }
+
     try:
-        json_match = re.search(r"\{.*\}", raw_text, re.DOTALL)
-        if json_match:
-            parsed = json.loads(json_match.group())
+        match = re.search(r"\{.*\}", llm_response, re.DOTALL)
+        if match:
+            parsed = json.loads(match.group())
             for key in extracted:
-                if key != "raw" and key in parsed:
+                if key != "raw" and key in parsed and parsed[key] not in (None, "null", ""):
                     extracted[key] = parsed[key]
     except Exception:
         pass

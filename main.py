@@ -156,19 +156,25 @@ async def websocket_endpoint(websocket: WebSocket):
                     reply_en = ""
                     extra = {}
 
-                    if intent in ("weather", "packing"):
+                    if intent in ("weather", "packing", "chat"):
                         destination = extract_destination(english_text)
                         log.info(f"[DEST] {destination}")
 
-                        if not destination:
-                            reply_en = "Which city or destination are you asking about?"
-                        else:
-                            await websocket.send_json({"type": "status", "text": f"Fetching weather for {destination}…"})
+                        if destination and intent in ("weather", "packing"):
+                            # Send destination detected — frontend will show confirmation banner
+                            await websocket.send_json({
+                                "type": "destination_detected",
+                                "destination": destination,
+                                "original_query": english_text,
+                            })
+                            # Also fetch weather + packing immediately (no need to wait for confirm)
+                            await websocket.send_json({"type": "status", "text": f"Getting weather for {destination}…"})
                             forecast = await get_forecast(destination)
 
                             if not forecast:
-                                reply_en = f"I couldn't find weather data for {destination}. Could you try a different city name?"
-                            elif intent == "weather":
+                                reply_en = f"I couldn't find {destination}. Could you try a different city name?"
+                            else:
+                                # Always do both weather brief + packing list together
                                 context = f"Weather data: {forecast['summary']}\n\nUser asked: {english_text}"
                                 reply_en = await sarvam.chat_async(
                                     [{"role": "user", "content": context}],
@@ -177,11 +183,11 @@ async def websocket_endpoint(websocket: WebSocket):
                                 )
                                 history.append({"role": "user", "content": english_text})
                                 history.append({"role": "assistant", "content": reply_en})
-                                extra = {"weather": forecast}
-                            else:  # packing
+
+                                # Generate packing list in parallel
                                 await websocket.send_json({"type": "status", "text": "Generating packing list…"})
                                 packing_context = (
-                                    f"Trip: {english_text}\n"
+                                    f"Trip to {destination}. User asked: {english_text}\n"
                                     f"Weather: {forecast['summary']}\n"
                                     f"Daily: {json.dumps(forecast['daily'])}"
                                 )
@@ -193,10 +199,14 @@ async def websocket_endpoint(websocket: WebSocket):
                                 try:
                                     match = re.search(r"\{.*\}", packing_json, re.DOTALL)
                                     packing_data = json.loads(match.group()) if match else {}
-                                    reply_en = packing_data.get("voice_summary", packing_json)
-                                    extra = {"packing": packing_data, "weather": forecast}
                                 except Exception:
-                                    reply_en = packing_json
+                                    packing_data = {}
+
+                                extra = {"weather": forecast, "packing": packing_data, "destination": destination}
+                        else:
+                            history.append({"role": "user", "content": english_text})
+                            reply_en = await sarvam.chat_async(history, system_prompt=SYSTEM_PROMPT, max_tokens=200)
+                            history.append({"role": "assistant", "content": reply_en})
                     else:
                         history.append({"role": "user", "content": english_text})
                         reply_en = await sarvam.chat_async(history, system_prompt=SYSTEM_PROMPT, max_tokens=200)
@@ -244,13 +254,34 @@ async def websocket_endpoint(websocket: WebSocket):
                         audio_b64 = await sarvam.text_to_speech_async(reply_local, language_code=language)
                         await websocket.send_json({"type": "reply", "text": reply_local, "audio": audio_b64})
 
-                    elif msg_type == "weather_request":
+                    elif msg_type == "weather_request" or msg_type == "confirm_destination":
                         destination = data.get("destination", "")
                         if destination:
                             await websocket.send_json({"type": "status", "text": f"Fetching weather for {destination}…"})
                             forecast = await get_forecast(destination)
                             if forecast:
-                                await websocket.send_json({"type": "weather_data", "weather": forecast})
+                                await websocket.send_json({"type": "status", "text": "Generating packing list…"})
+                                packing_context = (
+                                    f"Trip to {destination}.\n"
+                                    f"Weather: {forecast['summary']}\n"
+                                    f"Daily: {json.dumps(forecast['daily'])}"
+                                )
+                                packing_json = await sarvam.chat_async(
+                                    [{"role": "user", "content": packing_context}],
+                                    system_prompt=PACKING_PROMPT,
+                                    max_tokens=600,
+                                )
+                                try:
+                                    match = re.search(r"\{.*\}", packing_json, re.DOTALL)
+                                    packing_data = json.loads(match.group()) if match else {}
+                                except Exception:
+                                    packing_data = {}
+                                await websocket.send_json({
+                                    "type": "weather_data",
+                                    "weather": forecast,
+                                    "packing": packing_data,
+                                    "destination": destination,
+                                })
                             else:
                                 await websocket.send_json({"type": "status", "text": f"Could not find weather for {destination}"})
 
