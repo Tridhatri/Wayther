@@ -153,31 +153,29 @@ async def _fetch_air_quality(lat: float, lon: float, timezone: str) -> Optional[
 
 async def _fetch_climate_normals(lat: float, lon: float, month: int) -> Optional[dict]:
     """
-    Fetch 30-year historical climate normals for the given lat/lon and month
-    using Open-Meteo's ERA5 climate reanalysis (1991-2020).
-    Returns avg temp, precip, and wind for that month.
+    Fetch historical climate normals using Open-Meteo's ERA5 reanalysis archive.
+    Uses the same month over the last 5 complete years for a quick average.
     """
     try:
-        # Use last 10 complete years as a proxy for normals
-        end_year = 2023
-        start_year = end_year - 9
-        # Pick a representative 10-day window in the middle of the month
-        start_date = f"{start_year}-{month:02d}-10"
-        end_date   = f"{end_year}-{month:02d}-20"
+        end_year   = 2024
+        start_year = end_year - 4   # 5-year window — fast enough, representative enough
+        start_date = f"{start_year}-{month:02d}-01"
+        # Last day of the month (approximate: use day 28 to avoid leap-year edge cases)
+        end_date   = f"{end_year}-{month:02d}-28"
 
-        async with httpx.AsyncClient(timeout=15) as client:
-            r = await client.get(CLIMATE_URL, params={
-                "latitude":  lat,
-                "longitude": lon,
+        async with httpx.AsyncClient(timeout=20) as client:
+            r = await client.get(FORECAST_URL, params={
+                "latitude":   lat,
+                "longitude":  lon,
+                "timezone":   "auto",
                 "start_date": start_date,
                 "end_date":   end_date,
-                "models":     "EC_Earth3P_HR",
                 "daily":      "temperature_2m_max,temperature_2m_min,precipitation_sum",
             })
             r.raise_for_status()
             data = r.json()
 
-        d = data.get("daily", {})
+        d     = data.get("daily", {})
         maxes = [v for v in (d.get("temperature_2m_max") or []) if v is not None]
         mins  = [v for v in (d.get("temperature_2m_min") or []) if v is not None]
         rains = [v for v in (d.get("precipitation_sum") or []) if v is not None]
@@ -186,10 +184,10 @@ async def _fetch_climate_normals(lat: float, lon: float, month: int) -> Optional
             return None
 
         return {
-            "avg_max_c":    round(sum(maxes) / len(maxes), 1),
-            "avg_min_c":    round(sum(mins) / len(mins), 1),
+            "avg_max_c":     round(sum(maxes) / len(maxes), 1),
+            "avg_min_c":     round(sum(mins)  / len(mins),  1),
             "avg_precip_mm": round(sum(rains) / len(rains), 1),
-            "source_years": f"{start_year}–{end_year}",
+            "source_years":  f"{start_year}–{end_year}",
         }
     except Exception:
         return None

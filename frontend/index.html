@@ -179,6 +179,11 @@ html, body {
   0%,100% { transform: scale(1); opacity: 0.6; }
   50% { transform: scale(1.4); opacity: 0.1; }
 }
+@keyframes shimmer {
+  0% { opacity: 0.5; }
+  50% { opacity: 1; }
+  100% { opacity: 0.5; }
+}
 .mic-btn {
   width: 60px; height: 60px;
   border-radius: 50%;
@@ -899,6 +904,28 @@ html, body {
         <button class="trip-action-btn" onclick="switchTab('pack')">🧳 Pack</button>
       </div>
     </div>
+
+    <!-- Document scan -->
+    <div style="margin:16px 20px 4px;">
+      <label for="scanFile" style="display:flex;align-items:center;gap:10px;background:rgba(255,255,255,0.07);border:1.5px dashed rgba(255,255,255,0.2);border-radius:14px;padding:14px 16px;cursor:pointer;color:white;">
+        <span style="font-size:22px;">🎫</span>
+        <div>
+          <div style="font-weight:600;font-size:14px;">Scan travel document</div>
+          <div style="font-size:12px;opacity:0.55;">Boarding pass, ticket, hotel booking</div>
+        </div>
+        <input type="file" id="scanFile" accept="image/*,.pdf" style="display:none" onchange="handleScan(this)">
+      </label>
+      <!-- Progress bar (hidden by default) -->
+      <div id="scanProgress" style="display:none;margin-top:10px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+          <span style="font-size:12px;color:var(--accent);" id="scanProgressLabel">Scanning document…</span>
+          <span style="font-size:12px;color:rgba(255,255,255,0.4);" id="scanProgressPct">0%</span>
+        </div>
+        <div style="height:4px;background:rgba(255,255,255,0.1);border-radius:4px;overflow:hidden;">
+          <div id="scanProgressBar" style="height:100%;width:0%;background:var(--accent);border-radius:4px;transition:width 0.4s ease;"></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- ══ TAB 2: WEATHER ══ -->
@@ -1167,14 +1194,21 @@ function connectWS() {
     state.ws = new WebSocket(`${protocol}//${location.host}/ws`);
     state.ws.onopen = () => {
       const lang = document.getElementById('langSelect').value;
+      // Send start with current language; history lives on server per connection,
+      // but we keep a local copy so we can show transcript continuity.
       state.ws.send(JSON.stringify({ type: 'start', language: lang }));
       setStatus('Connected — tap mic to speak');
     };
     state.ws.onmessage = handleWSMessage;
-    state.ws.onerror = () => setStatus('Connection error');
-    state.ws.onclose = () => { setStatus('Disconnected'); setTimeout(connectWS, 3000); };
+    state.ws.onerror = () => setStatus('Connection error — retrying…');
+    state.ws.onclose = () => {
+      setStatus('Reconnecting…');
+      // Reconnect after 3s. Weather/packing data is preserved in state.
+      setTimeout(connectWS, 3000);
+    };
   } catch(e) {
-    setStatus('Could not connect — demo mode');
+    setStatus('Could not connect');
+    setTimeout(connectWS, 5000);
   }
 }
 
@@ -1190,20 +1224,25 @@ function handleWSMessage(event) {
       if (msg.transcript) showTranscript(msg.transcript);
       if (msg.text) showReply(msg.text);
       if (msg.audio) playAudioB64(msg.audio);
-      if (msg.weather) updateWeather(msg.weather);
+      if (msg.weather) { hideWeatherLoading(); updateWeather(msg.weather); }
       if (msg.packing) updatePacking(msg.packing);
       setStatus('Tap the mic to speak');
       break;
     case 'destination_detected':
       showDestBanner(msg.destination || msg.name || '');
+      showWeatherLoading(); // pre-emptively show skeleton; weather arrives in next reply
       break;
     case 'weather_data':
-      updateWeather(msg.data || msg);
+      hideWeatherLoading();
+      if (msg.weather || msg.data) updateWeather(msg.weather || msg.data || msg);
+      else showWeatherError('Could not load weather data');
+      if (msg.packing) updatePacking(msg.packing);
       break;
     case 'packing_data':
       updatePacking(msg.data || msg);
       break;
     case 'error':
+      hideWeatherLoading();
       setStatus('Error: ' + (msg.message || msg.text || 'Unknown'));
       break;
   }
@@ -1220,11 +1259,21 @@ function getSupportedMimeType() {
 
 async function toggleMic() {
   if (state.recording) { stopRecording(); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setStatus('Microphone not supported in this browser');
+    return;
+  }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     startRecording(stream);
   } catch(e) {
-    setStatus('Microphone access denied');
+    if (e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError') {
+      setStatus('Mic blocked — allow microphone access in your browser settings');
+    } else if (e.name === 'NotFoundError') {
+      setStatus('No microphone found on this device');
+    } else {
+      setStatus('Could not access microphone: ' + e.message);
+    }
   }
 }
 
@@ -1354,6 +1403,37 @@ function showReply(text) {
   el.classList.add('show');
 }
 
+// ── Weather loading / error states ────────────────────────────────────────────
+function showWeatherLoading() {
+  document.getElementById('weatherNoDest').style.display = 'none';
+  let sk = document.getElementById('weatherSkeleton');
+  if (!sk) {
+    sk = document.createElement('div');
+    sk.id = 'weatherSkeleton';
+    sk.style.cssText = 'padding:40px 24px;display:flex;flex-direction:column;gap:16px;';
+    sk.innerHTML = `
+      <div style="height:28px;width:60%;border-radius:8px;background:rgba(255,255,255,0.15);animation:shimmer 1.4s infinite;"></div>
+      <div style="height:80px;width:40%;border-radius:8px;background:rgba(255,255,255,0.12);animation:shimmer 1.4s 0.1s infinite;"></div>
+      <div style="height:16px;width:80%;border-radius:6px;background:rgba(255,255,255,0.10);animation:shimmer 1.4s 0.2s infinite;"></div>
+      <div style="height:100px;border-radius:16px;background:rgba(255,255,255,0.08);animation:shimmer 1.4s 0.3s infinite;"></div>
+    `;
+    document.getElementById('screen-weather').prepend(sk);
+  }
+  sk.style.display = 'flex';
+  document.getElementById('weatherContent').classList.remove('show');
+}
+
+function hideWeatherLoading() {
+  const sk = document.getElementById('weatherSkeleton');
+  if (sk) sk.style.display = 'none';
+}
+
+function showWeatherError(msg) {
+  hideWeatherLoading();
+  document.getElementById('weatherNoDest').style.display = '';
+  document.getElementById('weatherNoDest').querySelector('p').textContent = msg || 'Could not load weather. Try another city.';
+}
+
 function showDestBanner(dest) {
   state.pendingDestination = dest;
   document.getElementById('destBannerName').textContent = dest;
@@ -1364,21 +1444,115 @@ function showDestBanner(dest) {
 }
 
 function confirmDestination() {
-  state.destination = state.pendingDestination;
+  const dest = state.pendingDestination;
+  state.destination = dest;
   document.getElementById('destBanner').classList.remove('show');
+
+  // Clear stale packing badge when switching destination
+  document.getElementById('packBadge').classList.remove('show');
+  state.packingData = null;
+
+  // Show skeleton while weather loads
+  showWeatherLoading();
+
   document.getElementById('tripCard').classList.add('show');
-  document.getElementById('tripDest').textContent = state.destination;
-  document.getElementById('tripTemp').textContent = state.weatherData
-    ? formatTemp(state.weatherData.current_temp || state.weatherData.temperature) : '—';
+  document.getElementById('tripDest').textContent = dest;
+  document.getElementById('tripTemp').textContent = '…';
+
+  // Ask backend for weather+packing
+  if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+    state.ws.send(JSON.stringify({ type: 'confirm_destination', destination: dest }));
+  }
 }
 
 function toggleMenu() {}
+
+// ════════════════════════════════════════════
+//  DOCUMENT SCAN
+// ════════════════════════════════════════════
+async function handleScan(input) {
+  const file = input.files[0];
+  if (!file) return;
+  input.value = ''; // reset so same file can be re-uploaded
+
+  const prog     = document.getElementById('scanProgress');
+  const bar      = document.getElementById('scanProgressBar');
+  const label    = document.getElementById('scanProgressLabel');
+  const pct      = document.getElementById('scanProgressPct');
+
+  // Show progress
+  prog.style.display = 'block';
+  bar.style.width = '0%';
+
+  // Fake progress animation while the Document AI job runs (typically 20-40s)
+  const steps = [
+    [5,  'Uploading document…'],
+    [20, 'Analysing with Document AI…'],
+    [45, 'Extracting trip details…'],
+    [65, 'Fetching weather…'],
+    [80, 'Generating packing list…'],
+    [92, 'Preparing voice summary…'],
+  ];
+  let stepIdx = 0;
+  const timer = setInterval(() => {
+    if (stepIdx < steps.length) {
+      const [p, l] = steps[stepIdx++];
+      bar.style.width = p + '%';
+      pct.textContent = p + '%';
+      label.textContent = l;
+    }
+  }, 3000);
+
+  try {
+    const lang = document.getElementById('langSelect').value;
+    const form = new FormData();
+    form.append('file', file);
+    form.append('language', lang);
+
+    const res  = await fetch('/scan', { method: 'POST', body: form });
+    const data = await res.json();
+
+    clearInterval(timer);
+    bar.style.width = '100%';
+    pct.textContent = '100%';
+    label.textContent = 'Done!';
+
+    if (data.error) {
+      label.textContent = '⚠️ ' + data.error;
+      setTimeout(() => { prog.style.display = 'none'; }, 4000);
+      return;
+    }
+
+    // Show extracted trip info
+    const trip = data.trip || {};
+    if (trip.destination) {
+      state.destination = trip.destination;
+      document.getElementById('tripDest').textContent = trip.destination;
+      document.getElementById('tripCard').classList.add('show');
+    }
+    if (data.weather) {
+      updateWeather(data.weather);
+      document.getElementById('tripTemp').textContent = formatTemp((data.weather.current || {}).temp_c) + '°';
+    }
+    if (data.packing) updatePacking(data.packing);
+    if (data.announcement) showReply(data.announcement);
+    if (data.audio) playAudioB64(data.audio);
+
+    setTimeout(() => { prog.style.display = 'none'; }, 2000);
+  } catch(e) {
+    clearInterval(timer);
+    label.textContent = '⚠️ Scan failed — try again';
+    pct.textContent = '';
+    setTimeout(() => { prog.style.display = 'none'; }, 3000);
+  }
+}
 
 // ════════════════════════════════════════════
 //  WEATHER
 // ════════════════════════════════════════════
 function updateWeather(data) {
   state.weatherData = data;
+  hideWeatherLoading();
   document.getElementById('weatherNoDest').style.display = 'none';
   document.getElementById('weatherContent').classList.add('show');
 
@@ -1509,17 +1683,28 @@ function renderAttribution(fetchedAt, source) {
     el.style.cssText = 'margin:12px 16px 20px;display:flex;justify-content:space-between;align-items:center;';
     document.getElementById('weatherContent').appendChild(el);
   }
-  const timeStr = fetchedAt
-    ? (() => {
-        const d = new Date(fetchedAt);
-        const mins = Math.round((Date.now() - d.getTime()) / 60000);
-        return mins < 1 ? 'Just now' : `${mins}m ago`;
-      })()
-    : '';
-  el.innerHTML = `
-    <span style="font-size:11px;color:rgba(255,255,255,0.45);">Updated ${timeStr}</span>
-    <span style="font-size:10px;color:rgba(255,255,255,0.35);">${source || 'Open-Meteo · CC BY 4.0'}</span>
-  `;
+  // Store fetch time for live ticking
+  if (fetchedAt) el.dataset.fetchedAt = fetchedAt;
+  el.dataset.source = source || 'Open-Meteo · CC BY 4.0';
+
+  function tick() {
+    const ft = el.dataset.fetchedAt;
+    const src = el.dataset.source;
+    const timeStr = ft
+      ? (() => {
+          const mins = Math.round((Date.now() - new Date(ft).getTime()) / 60000);
+          return mins < 1 ? 'Just now' : `${mins}m ago`;
+        })()
+      : '';
+    el.innerHTML = `
+      <span style="font-size:11px;color:rgba(255,255,255,0.45);">Updated ${timeStr}</span>
+      <span style="font-size:10px;color:rgba(255,255,255,0.35);">${src}</span>
+    `;
+  }
+  tick();
+  // Clear any previous ticker and start a new one-minute interval
+  if (el._ticker) clearInterval(el._ticker);
+  el._ticker = setInterval(tick, 60000);
 }
 
 function formatTemp(t) {
@@ -1582,12 +1767,12 @@ function renderWeekly(days) {
     const pct = Math.max(20, (parseFloat(maxVal) / maxTemp) * 70);
     const isToday = i === 0;
     const dayLabel = d.label || d.day || (isToday ? 'Today' : '—');
-    const rainPct = d.precip_mm > 0.5 ? Math.min(99, Math.round(d.precip_mm * 10)) : null;
+    const rainPct = d.precip_mm > 0.5 ? d.precip_mm : null;
     return `<div class="weekly-day" title="${d.description || ''}">
       <span class="weekly-day-max">${formatTemp(maxVal)}°</span>
       <div class="weekly-bar ${isToday ? 'today' : ''}" style="height:${pct}px"></div>
       <span class="weekly-day-name">${dayLabel}</span>
-      ${rainPct ? `<span style="font-size:9px;color:#93c5fd;margin-top:2px;">${rainPct}%</span>` : ''}
+      ${rainPct ? `<span style="font-size:9px;color:#93c5fd;margin-top:2px;">${rainPct}mm</span>` : ''}
     </div>`;
   }).join('');
 }
@@ -1611,6 +1796,9 @@ function toggleTempUnit() {
   state.useCelsius = !state.useCelsius;
   document.getElementById('tempToggle').textContent = state.useCelsius ? '°C' : '°F';
   if (state.weatherData) updateWeather(state.weatherData);
+  // Re-render pack forecast rows with new unit
+  const daily = (state.weatherData || {}).daily;
+  if (daily) renderForecastRows(daily);
   if (state.packingData) renderPacking(state.packingData);
 }
 
@@ -1637,7 +1825,8 @@ function renderForecastRows(forecast) {
     const minVal  = d.min_c ?? d.min ?? d.low  ?? '—';
     const label   = d.label || d.day || d.date || '—';
     const emoji   = d.emoji || '⛅';
-    const rain    = d.precip_mm != null ? `${Math.min(99, Math.round(d.precip_mm * 8))}%` : (d.rain_chance || d.rain || '0%');
+    // precip_mm is total daily rainfall; show it as mm directly — it's more accurate than a fake %
+    const rain    = d.precip_mm != null ? `${d.precip_mm} mm` : (d.rain_chance != null ? `${d.rain_chance}%` : '0 mm');
     const uv      = d.uv_index != null ? `UV ${d.uv_index}` : '';
     return `<div class="forecast-row">
       <span class="forecast-day">${label}</span>

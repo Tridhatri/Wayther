@@ -6,6 +6,7 @@ FastAPI backend:
   - WebSocket /group/{id}: group live location relay
 """
 
+import asyncio
 import json
 import os
 import logging
@@ -266,20 +267,39 @@ async def websocket_endpoint(websocket: WebSocket):
                                     f"Weather: {forecast['summary']}\n"
                                     f"Daily: {json.dumps(forecast['daily'])}"
                                 )
-                                packing_json = await sarvam.chat_async(
-                                    [{"role": "user", "content": packing_context}],
-                                    system_prompt=PACKING_PROMPT,
-                                    max_tokens=600,
+                                # Build voice reply + packing list concurrently
+                                voice_context = (
+                                    f"User confirmed they're planning a trip to {destination}. "
+                                    f"Weather: {forecast['summary']}"
+                                )
+                                reply_en, packing_json = await asyncio.gather(
+                                    sarvam.chat_async(
+                                        [{"role": "user", "content": voice_context}],
+                                        system_prompt=SYSTEM_PROMPT,
+                                        max_tokens=150,
+                                    ),
+                                    sarvam.chat_async(
+                                        [{"role": "user", "content": packing_context}],
+                                        system_prompt=PACKING_PROMPT,
+                                        max_tokens=600,
+                                    ),
                                 )
                                 try:
                                     match = re.search(r"\{.*\}", packing_json, re.DOTALL)
                                     packing_data = json.loads(match.group()) if match else {}
                                 except Exception:
                                     packing_data = {}
+
+                                reply_local = await sarvam.translate_async(reply_en, target_language_code=language) if language != "en-IN" else reply_en
+                                audio_b64   = await sarvam.text_to_speech_async(reply_local, language_code=language, pace=1.1)
+
                                 await websocket.send_json({
-                                    "type": "weather_data",
-                                    "weather": forecast,
-                                    "packing": packing_data,
+                                    "type":        "reply",
+                                    "text":        reply_local,
+                                    "text_en":     reply_en,
+                                    "audio":       audio_b64,
+                                    "weather":     forecast,
+                                    "packing":     packing_data,
                                     "destination": destination,
                                 })
                             else:
